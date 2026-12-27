@@ -1,8 +1,10 @@
 <p>
-  <img src="banner.png" alt="pi-powerline-footer" width="1100">
+  <img src="banner.png" alt="pi-status-bar" width="1100">
 </p>
 
-# pi-powerline-footer
+# pi-status-bar
+
+An independent fork of [Nico Bailon's pi-powerline-footer](https://github.com/nicobailon/pi-powerline-footer).
 
 Customizes the default [pi](https://github.com/badlogic/pi-mono) editor with a powerline-style status bar, welcome overlay, and AI-generated "vibes" for loading messages. Inspired by [Powerlevel10k](https://github.com/romkatv/powerlevel10k) and [oh-my-pi](https://github.com/can1357/oh-my-pi).
 
@@ -43,11 +45,13 @@ Customizes the default [pi](https://github.com/badlogic/pi-mono) editor with a p
 
 ## Installation
 
+Install this fork from GitHub (the npm package named `pi-status-bar` is a different project):
+
 ```bash
-pi install npm:pi-powerline-footer
+pi install git:github.com/markfeinstein/pi-status-bar
 ```
 
-Restart pi to activate.
+If you already use `pi-powerline-footer`, replace its package source rather than loading both. Existing `powerline` settings, `/powerline` commands, and agent-directory files still work. Restart Pi to activate.
 
 ## Usage
 

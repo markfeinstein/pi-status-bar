@@ -16,6 +16,7 @@
 - **Token-only context display** — Set `context.format` to `"tokens"` to show used context versus the model window without the redundant percentage.
 
 ### Changed
+- **Independent fork** — Renamed the package to `pi-status-bar` and moved it to `markfeinstein/pi-status-bar`. Existing `powerline` settings, commands, and stored state remain compatible.
 - **Last prompt spacing** — Add a blank row between the last user prompt and the below-editor status line.
 - **Last prompt placement** — Render the last user prompt between the editor and the below-editor status line.
 - **Thinking label** — Use a monochrome Nerd Font brain when available, with the brain emoji retained as the fallback, so pill icon colors apply consistently.
