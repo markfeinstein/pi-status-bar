@@ -285,7 +285,6 @@ const gitSegment: StatusLineSegment = {
 const thinkingSegment: StatusLineSegment = {
   id: "thinking",
   render(ctx) {
-    const icons = getIcons();
     const level = ctx.thinkingLevel || "off";
 
     const levelText: Record<string, string> = {
@@ -296,8 +295,7 @@ const thinkingSegment: StatusLineSegment = {
       high: "high",
       xhigh: "xhigh",
     };
-    const label = levelText[level] || level;
-    const content = withIcon(icons.thinking, label);
+    const content = levelText[level] || level;
 
     if (level === "high") {
       return { content: color(ctx, "thinkingHigh", content), visible: true };

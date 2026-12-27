@@ -20,7 +20,7 @@
 - **Independent fork** — Renamed the package to `pi-status-bar` and moved it to `markfeinstein/pi-status-bar`. The commands are `/status-bar` and `/status-bar-perf`, settings use `statusBar` and `statusBarShortcuts`, and environment variables use the `PI_STATUS_BAR_` prefix. Previous settings and theme paths are supported for migration.
 - **Last prompt spacing** — Add a blank row between the last user prompt and the below-editor status line.
 - **Last prompt placement** — Render the last user prompt between the editor and the below-editor status line.
-- **Thinking label** — Use a monochrome Nerd Font brain when available, with the brain emoji retained as the fallback, so pill icon colors apply consistently.
+- **Thinking label** — Show only the thinking level, without an icon; per-level colors are unchanged.
 - **Context and cache icons** — Use a memory symbol for the context window and a cached/refresh symbol for prompt-cache statistics instead of two identical database symbols.
 - **Reported subscription cost** — `cost.subscriptionDisplay: "reported-cost"` now shows `$0.00` when a subscription session has no reported charge instead of falling back to `(sub)`.
 

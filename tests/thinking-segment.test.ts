@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderSegment } from "../segments.ts";
-import { NERD_ICONS, setNerdFontsPreference } from "../icons.ts";
+import { setNerdFontsPreference } from "../icons.ts";
 import { rainbow } from "../theme.ts";
 import type { ColorScheme, SegmentContext, ThemeLike } from "../types.ts";
 
@@ -57,17 +57,19 @@ test("thinking segment uses per-level colors for off through medium", () => {
   const low = renderSegment("thinking", createSegmentContext("low", colors));
   const medium = renderSegment("thinking", createSegmentContext("medium", colors));
 
-  assert.equal(off.content, `${hexAnsi("#111111")}🧠 off\x1b[0m`);
-  assert.equal(minimal.content, `${hexAnsi("#222222")}🧠 min\x1b[0m`);
-  assert.equal(low.content, `${hexAnsi("#333333")}🧠 low\x1b[0m`);
-  assert.equal(medium.content, `${hexAnsi("#444444")}🧠 med\x1b[0m`);
+  assert.equal(off.content, `${hexAnsi("#111111")}off\x1b[0m`);
+  assert.equal(minimal.content, `${hexAnsi("#222222")}min\x1b[0m`);
+  assert.equal(low.content, `${hexAnsi("#333333")}low\x1b[0m`);
+  assert.equal(medium.content, `${hexAnsi("#444444")}med\x1b[0m`);
 });
 
-test("thinking segment uses the monochrome Nerd Font brain when enabled", () => {
+test("thinking segment is text-only with or without Nerd Fonts", () => {
   try {
-    setNerdFontsPreference(true);
-    const rendered = renderSegment("thinking", createSegmentContext("medium", { thinkingMedium: "#444444" }));
-    assert.equal(rendered.content, `${hexAnsi("#444444")}${NERD_ICONS.thinking} med\x1b[0m`);
+    for (const enabled of [true, false]) {
+      setNerdFontsPreference(enabled);
+      const rendered = renderSegment("thinking", createSegmentContext("medium", { thinkingMedium: "#444444" }));
+      assert.equal(rendered.content, `${hexAnsi("#444444")}med\x1b[0m`);
+    }
   } finally {
     setNerdFontsPreference(null);
   }
@@ -79,7 +81,7 @@ test("thinking segment uses rainbow styling for high through max by default", ()
   for (const level of ["high", "xhigh", "max"]) {
     const rendered = renderSegment("thinking", createSegmentContext(level, colors));
     assert.deepEqual(rendered, {
-      content: rainbow(`🧠 ${level}`),
+      content: rainbow(level),
       visible: true,
     });
   }
@@ -96,7 +98,7 @@ test("thinking segment honors per-level colors for high through max", () => {
   const xhigh = renderSegment("thinking", createSegmentContext("xhigh", colors));
   const max = renderSegment("thinking", createSegmentContext("max", colors));
 
-  assert.equal(high.content, `${hexAnsi("#111111")}🧠 high\x1b[0m`);
-  assert.equal(xhigh.content, `${hexAnsi("#222222")}🧠 xhigh\x1b[0m`);
-  assert.equal(max.content, `${hexAnsi("#333333")}🧠 max\x1b[0m`);
+  assert.equal(high.content, `${hexAnsi("#111111")}high\x1b[0m`);
+  assert.equal(xhigh.content, `${hexAnsi("#222222")}xhigh\x1b[0m`);
+  assert.equal(max.content, `${hexAnsi("#333333")}max\x1b[0m`);
 });
