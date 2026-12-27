@@ -38,7 +38,6 @@ function createSegmentContext(overrides: Partial<SegmentContext> = {}): SegmentC
     contextPercent: 0,
     contextWindow: 0,
     contextApproximate: false,
-    autoCompactEnabled: true,
     customCompactionEnabled: false,
     usingSubscription: false,
     sessionStartTime: Date.now(),
@@ -211,7 +210,7 @@ test("context segment shows used tokens, maximum, and percentage", () => {
     contextWindow: 272_000,
   }));
 
-  assert.equal(stripAnsi(context.content), "◫ 4.5k/272k (1.7%) AC");
+  assert.equal(stripAnsi(context.content), "◫ 4.5k/272k (1.7%)");
   assert.equal(context.visible, true);
 });
 

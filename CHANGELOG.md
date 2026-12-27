@@ -16,7 +16,7 @@
 - **Token-only context display** — Set `context.format` to `"tokens"` to show used context versus the model window without the redundant percentage.
 
 ### Changed
-- **Default status bar** — The default preset now uses bold, terminal-colored Nerd Font pills below the editor, with branch-only Git polling, token counters, reported cost, and extension statuses on a second row. No settings or custom theme are needed.
+- **Default status bar** — The default preset uses bold, terminal-colored Nerd Font pills below the editor, with branch-only Git polling, context usage and queue on the right, and extension statuses on a second row. Input/output counters and cost are opt-in segments; the context badge no longer shows an auto-compaction indicator. No settings or custom theme are needed.
 - **Independent fork** — Renamed the package to `pi-status-bar` and moved it to `markfeinstein/pi-status-bar`. The commands are `/status-bar` and `/status-bar-perf`, settings use `statusBar` and `statusBarShortcuts`, and environment variables use the `PI_STATUS_BAR_` prefix. Previous settings and theme paths are supported for migration.
 - **Last prompt spacing** — Add a blank row between the last user prompt and the below-editor status line.
 - **Last prompt placement** — Render the last user prompt between the editor and the below-editor status line.
@@ -27,7 +27,6 @@
 ### Fixed
 - **Narrow overflow** — `secondaryOverflow: "drop"` now trims trailing segments from grouped pills when possible, then hides remaining non-fitting units instead of adding a secondary row.
 - **Completed timer rendering** — Show the turn count and elapsed time with a `Done` label after the active status disappears.
-- **Auto-compaction icon** — Replaced the magic-wand glyph with collapse arrows so the context pill clearly indicates compaction.
 - **Subscription pill spacing** — Removed the extra trailing space between `(sub)` and the pill's closing cap.
 
 ## [0.22.0] - 2026-10-29

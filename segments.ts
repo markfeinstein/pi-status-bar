@@ -431,20 +431,19 @@ const contextPctSegment: StatusLineSegment = {
     const icons = getIcons();
     const { contextTokens, contextPercent, contextWindow } = ctx;
 
-    const autoIcon = ctx.autoCompactEnabled && icons.auto ? ` ${icons.auto}` : "";
     const format = ctx.options.context?.format ?? "full";
     const percentOnly = format === "percent";
     const tokensOnly = format === "tokens";
     const hasKnownUsage = contextTokens !== null && contextPercent !== null;
     const approximate = ctx.contextApproximate ? "~" : "";
-    // "full" (default): tokens/window + one-decimal percentage + auto-compact icon.
-    // "tokens": tokens/window + auto-compact icon.
+    // "full" (default): tokens/window + one-decimal percentage.
+    // "tokens": tokens/window.
     // "percent": bare rounded percentage, threshold-colored, no icons.
     const text = percentOnly
       ? (hasKnownUsage ? `${approximate}${Math.round(contextPercent)}%` : "?")
       : hasKnownUsage
-        ? `${approximate}${formatTokens(contextTokens)}/${formatTokens(contextWindow)}${tokensOnly ? "" : ` (${contextPercent.toFixed(1)}%)`}${autoIcon}`
-        : `?/${formatTokens(contextWindow)}${autoIcon}`;
+        ? `${approximate}${formatTokens(contextTokens)}/${formatTokens(contextWindow)}${tokensOnly ? "" : ` (${contextPercent.toFixed(1)}%)`}`
+        : `?/${formatTokens(contextWindow)}`;
 
     // Icon outside color, text inside - use semantic colors for thresholds
     let content: string;

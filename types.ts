@@ -215,7 +215,6 @@ export interface SegmentContext {
   contextPercent: number | null;
   contextWindow: number;
   contextApproximate: boolean;
-  autoCompactEnabled: boolean;
   customCompactionEnabled: boolean;
   usingSubscription: boolean;
   /** Force token input/output/cache segments to render even when their value is zero. */

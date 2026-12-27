@@ -142,11 +142,11 @@ test("theme.json can override icons without touching colors", () => {
   const originalNerdFonts = process.env.PI_STATUS_BAR_NERD_FONTS;
 
   try {
-    writeFileSync(themePath, JSON.stringify({ icons: { auto: "↯", warning: "" } }, null, 2) + "\n");
+    writeFileSync(themePath, JSON.stringify({ icons: { context: "↯", warning: "" } }, null, 2) + "\n");
     process.env.PI_STATUS_BAR_NERD_FONTS = "0";
 
     const icons = getIcons();
-    assert.equal(icons.auto, "↯");
+    assert.equal(icons.context, "↯");
     assert.equal(icons.warning, "");
     assert.equal(icons.folder, "dir");
   } finally {

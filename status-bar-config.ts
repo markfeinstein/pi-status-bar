@@ -448,10 +448,7 @@ export function mergeSegmentOptions(
 }
 
 const DEFAULT_PILL_COLORS = {
-  token_in: "terminal:bright-blue",
-  token_out: "terminal:bright-blue",
   context_pct: "terminal:bright-blue",
-  cost: "terminal:bright-yellow",
   model: "terminal:bright-magenta",
   thinking: "terminal:bright-cyan",
   path: "terminal:bright-blue",
@@ -465,7 +462,6 @@ const DEFAULT_PILL_TEXT_COLORS = Object.fromEntries(
   Object.keys(DEFAULT_PILL_COLORS).map((id) => [id, "terminal:black"]),
 );
 const DEFAULT_PILL_GROUPS = [
-  ["token_in", "token_out", "context_pct"],
   ["model", "thinking"],
   ["path", "git"],
 ];
@@ -510,7 +506,7 @@ export function parseStatusBarConfig(setting: unknown, presets: readonly StatusL
     pillGroups: Array.isArray(value.pillGroups)
       ? normalizePillGroups(value.pillGroups)
       : useDefaultStyle ? DEFAULT_PILL_GROUPS.map((group) => [...group]) : [],
-    alwaysShowTokens: typeof value.alwaysShowTokens === "boolean" ? value.alwaysShowTokens : useDefaultStyle,
+    alwaysShowTokens: value.alwaysShowTokens === true,
     bold: typeof value.bold === "boolean" ? value.bold : useDefaultStyle,
     nerdFonts: typeof value.nerdFonts === "boolean" ? value.nerdFonts : useDefaultStyle ? true : preset === "ascii" ? false : null,
     secondaryOverflow,

@@ -17,7 +17,6 @@ function createSegmentContext(
     contextPercent: 0,
     contextWindow: 0,
     contextApproximate: false,
-    autoCompactEnabled: true,
     customCompactionEnabled: false,
     usingSubscription: false,
     alwaysShowTokens: false,

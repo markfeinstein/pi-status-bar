@@ -23,7 +23,6 @@ export interface IconSet {
   output: string;
   host: string;
   session: string;
-  auto: string;
   warning: string;
 }
 
@@ -80,7 +79,6 @@ export const NERD_ICONS: IconSet = {
   output: "\uF08B",     // nf-fa-sign_out (output arrow)
   host: "\uF109",       // nf-fa-laptop (host)
   session: "\uF550",    // nf-md-identifier (session id)
-  auto: "\u{F0615}",    // nf-md-arrow_collapse (auto-compact)
   warning: "\uF071",    // nf-fa-warning
 };
 
@@ -108,7 +106,6 @@ export const ASCII_ICONS: IconSet = {
   output: "out:",
   host: "host",
   session: "id",
-  auto: "AC",
   warning: "!",
 };
 

@@ -16,7 +16,7 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
   const preset = getPreset(config.preset);
   assert.deepEqual(mergeSegmentsWithCustomItems(preset, config.customItems, { layout: config.layout }), {
     leftSegments: ["path", "git", "model", "thinking", "shell_mode"],
-    rightSegments: ["token_in", "token_out", "context_pct", "cost", "queue"],
+    rightSegments: ["context_pct", "queue"],
     secondarySegments: ["extension_statuses"],
   });
   const options = mergeSegmentOptions(preset.segmentOptions, config.segmentOptions);
@@ -25,21 +25,17 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
   assert.equal(options.path?.mode, "basename");
   assert.equal(options.model?.showThinkingLevel, false);
   assert.equal(options.context?.format, "tokens");
-  assert.equal(options.cost?.subscriptionDisplay, "reported-cost");
 
   assert.equal(config.placement, "below");
   assert.equal(config.secondaryOverflow, "drop");
   assert.equal(config.pills, true);
   assert.equal(config.bold, true);
   assert.equal(config.nerdFonts, true);
-  assert.equal(config.alwaysShowTokens, true);
+  assert.equal(config.alwaysShowTokens, false);
   assert.equal(config.pillBackground, "terminal:background");
   assert.equal(config.pillForeground, "terminal:foreground");
   assert.deepEqual(config.pillColors, {
-    token_in: "terminal:bright-blue",
-    token_out: "terminal:bright-blue",
     context_pct: "terminal:bright-blue",
-    cost: "terminal:bright-yellow",
     model: "terminal:bright-magenta",
     thinking: "terminal:bright-cyan",
     path: "terminal:bright-blue",
@@ -50,7 +46,7 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
     queue: "terminal:bright-yellow",
   });
   assert.deepEqual(config.pillTextColors, Object.fromEntries(Object.keys(config.pillColors).map((id) => [id, "terminal:black"])));
-  assert.deepEqual(config.pillGroups, [["token_in", "token_out", "context_pct"], ["model", "thinking"], ["path", "git"]]);
+  assert.deepEqual(config.pillGroups, [["model", "thinking"], ["path", "git"]]);
   assert.equal(NERD_ICONS.branch, "󰘬");
 });
 

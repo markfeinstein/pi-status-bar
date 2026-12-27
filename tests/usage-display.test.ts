@@ -40,7 +40,6 @@ function createSegmentContext(options: StatusLineSegmentOptions = {}, overrides:
     contextPercent: 0,
     contextWindow: 0,
     contextApproximate: false,
-    autoCompactEnabled: true,
     customCompactionEnabled: false,
     usingSubscription: false,
     queueSummary: { queueCount: 0, blockedCount: 0, compacting: false, leadingText: null, leadingIntent: null, leadingStatus: null },
@@ -62,7 +61,7 @@ function createSegmentContext(options: StatusLineSegmentOptions = {}, overrides:
 
 // ── context_pct format ──────────────────────────────────────────────────────
 
-test("context_pct defaults to the full tokens/window rendering", () => {
+test("context_pct renders tokens, window, and percentage without a compaction badge", () => {
   const ctx = createSegmentContext({}, {
     contextTokens: 12300,
     contextWindow: 200000,
@@ -70,7 +69,7 @@ test("context_pct defaults to the full tokens/window rendering", () => {
   });
 
   const rendered = renderSegment("context_pct", ctx);
-  assert.equal(stripAnsi(rendered.content), "◫ 12k/200k (6.2%) AC");
+  assert.equal(stripAnsi(rendered.content), "◫ 12k/200k (6.2%)");
 });
 
 test("context_pct tokens format omits the percentage", () => {
@@ -81,7 +80,7 @@ test("context_pct tokens format omits the percentage", () => {
   });
 
   const rendered = renderSegment("context_pct", ctx);
-  assert.equal(stripAnsi(rendered.content), "◫ 12k/200k AC");
+  assert.equal(stripAnsi(rendered.content), "◫ 12k/200k");
 });
 
 test("context_pct percent format renders a bare rounded percentage", () => {
@@ -107,7 +106,7 @@ test("context_pct renders unknown usage after compaction", () => {
     contextPercent: null,
   });
 
-  assert.equal(stripAnsi(renderSegment("context_pct", full).content), "◫ ?/200k AC");
+  assert.equal(stripAnsi(renderSegment("context_pct", full).content), "◫ ?/200k");
   assert.equal(stripAnsi(renderSegment("context_pct", percent).content), "?");
 });
 
@@ -125,7 +124,7 @@ test("context_pct marks context estimates as approximate", () => {
     contextApproximate: true,
   });
 
-  assert.equal(stripAnsi(renderSegment("context_pct", full).content), "◫ ~18k/272k (6.6%) AC");
+  assert.equal(stripAnsi(renderSegment("context_pct", full).content), "◫ ~18k/272k (6.6%)");
   assert.equal(stripAnsi(renderSegment("context_pct", percent).content), "~7%");
 });
 
@@ -139,7 +138,6 @@ test("context_pct percent format keeps threshold colors and drops icons", () => 
     const rendered = renderSegment("context_pct", ctx);
     assert.equal(stripAnsi(rendered.content), expected);
     assert.ok(!rendered.content.includes("◫"), "no context icon in percent mode");
-    assert.ok(!rendered.content.includes("AC"), "no auto-compact icon in percent mode");
   }
 });
 

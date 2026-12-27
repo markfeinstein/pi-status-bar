@@ -3109,7 +3109,6 @@ export default function statusBarExtension(pi: ExtensionAPI) {
       contextPercent,
       contextWindow,
       contextApproximate,
-      autoCompactEnabled: ctx.settingsManager?.getCompactionSettings?.()?.enabled ?? true,
       customCompactionEnabled: customCompactionEnabled || extensionStatuses.has(CUSTOM_COMPACTION_STATUS_KEY),
       usingSubscription,
       alwaysShowTokens: config.alwaysShowTokens,

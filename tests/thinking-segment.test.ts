@@ -23,7 +23,6 @@ function createSegmentContext(thinkingLevel: string, colors: ColorScheme): Segme
     contextPercent: 0,
     contextWindow: 0,
     contextApproximate: false,
-    autoCompactEnabled: true,
     customCompactionEnabled: false,
     usingSubscription: false,
     sessionStartTime: Date.now(),

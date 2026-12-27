@@ -24,7 +24,7 @@ const NERD_COLORS: ColorScheme = {
 export const PRESETS: Record<StatusLinePreset, PresetDef> = {
   default: {
     leftSegments: ["path", "git", "model", "thinking", "shell_mode"],
-    rightSegments: ["token_in", "token_out", "context_pct", "cost", "queue"],
+    rightSegments: ["context_pct", "queue"],
     secondarySegments: ["extension_statuses"],
     separator: "powerline-thin",
     colors: DEFAULT_COLORS,
@@ -33,7 +33,6 @@ export const PRESETS: Record<StatusLinePreset, PresetDef> = {
       path: { mode: "basename" },
       git: { showBranch: true, showStaged: true, showUnstaged: true, showUntracked: true, polling: "branch", statusTtlMs: 15_000 },
       context: { format: "tokens" },
-      cost: { subscriptionDisplay: "reported-cost" },
     },
   },
 

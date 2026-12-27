@@ -102,7 +102,7 @@ You can also set it in the agent settings file (`~/.pi/agent/settings.json` by d
 
 | Preset | Description |
 |--------|-------------|
-| `default` | Left: path basename, Git branch, model, thinking, shell mode. Right: input tokens, output tokens, context in tokens, reported cost, queue. Second row: extension statuses. |
+| `default` | Left: path basename, Git branch, model, thinking, shell mode. Right: context used versus the model window, queue. Second row: extension statuses. |
 | `minimal` | Just path (basename), git, context |
 | `compact` | Model, git, cost, context |
 | `full` | Everything including hostname, time, abbreviated path |
