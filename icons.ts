@@ -65,7 +65,7 @@ export const NERD_ICONS: IconSet = {
   providerOpenai: "\uEC81",    // nf-cod-openai
   providerAnthropic: "\uEC82", // nf-cod-claude
   folder: "\uF115",     // nf-fa-folder_open
-  branch: "\uF126",     // nf-fa-code_fork (git branch)
+  branch: "\u{F062C}",  // nf-md-source_branch
   git: "\uF1D3",        // nf-fa-git (git logo)
   github: "\uF09B",     // nf-fa-github (octocat)
   gitlab: "\uF296",     // nf-fa-gitlab (tanuki)

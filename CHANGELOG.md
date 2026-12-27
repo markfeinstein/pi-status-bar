@@ -16,6 +16,7 @@
 - **Token-only context display** — Set `context.format` to `"tokens"` to show used context versus the model window without the redundant percentage.
 
 ### Changed
+- **Default status bar** — The default preset now uses bold, terminal-colored Nerd Font pills below the editor, with branch-only Git polling, token counters, reported cost, and extension statuses on a second row. No settings or custom theme are needed.
 - **Independent fork** — Renamed the package to `pi-status-bar` and moved it to `markfeinstein/pi-status-bar`. Existing `powerline` settings, commands, and stored state remain compatible.
 - **Last prompt spacing** — Add a blank row between the last user prompt and the below-editor status line.
 - **Last prompt placement** — Render the last user prompt between the editor and the below-editor status line.

@@ -4,7 +4,6 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { parsePowerlineConfig, resolvePillForeground } from "../powerline-config.ts";
 import {
   buildPillUnits,
-  DEFAULT_PILL_BACKGROUND,
   PILL_LEFT_CAP,
   PILL_RIGHT_CAP,
   wrapInPill,
@@ -308,12 +307,6 @@ test("invalid pill settings fall back safely", () => {
     nerdFonts: "yes",
   }, PRESETS);
 
-  assert.equal(config.pills, false);
-  assert.equal(config.pillBackground, DEFAULT_PILL_BACKGROUND);
-  assert.equal(config.pillForeground, "");
-  assert.equal(config.pillIconForeground, "");
-  assert.deepEqual(config.pillColors, {});
-  assert.deepEqual(config.pillIconColors, {});
-  assert.deepEqual(config.pillGroups, []);
-  assert.equal(config.nerdFonts, null);
+  const defaults = parsePowerlineConfig(undefined, PRESETS);
+  assert.deepEqual(config, defaults);
 });

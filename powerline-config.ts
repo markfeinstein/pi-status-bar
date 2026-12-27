@@ -59,8 +59,10 @@ function normalizePreset(value: unknown, presets: readonly StatusLinePreset[]): 
   return (presets as readonly string[]).includes(normalized) ? (normalized as StatusLinePreset) : null;
 }
 
+const DEFAULT_PLACEMENT: PowerlinePlacement = "below";
+
 function normalizePlacement(value: unknown): { placement: PowerlinePlacement; invalidPlacement: string | null } {
-  if (value === undefined) return { placement: "above", invalidPlacement: null };
+  if (value === undefined) return { placement: DEFAULT_PLACEMENT, invalidPlacement: null };
 
   const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (normalized === "above" || normalized === "below") {
@@ -68,7 +70,7 @@ function normalizePlacement(value: unknown): { placement: PowerlinePlacement; in
   }
 
   return {
-    placement: "above",
+    placement: DEFAULT_PLACEMENT,
     invalidPlacement: typeof value === "string" ? value.trim() : String(value),
   };
 }
@@ -445,47 +447,33 @@ export function mergeSegmentOptions(
   };
 }
 
-export function parsePowerlineConfig(value: unknown, presets: readonly StatusLinePreset[]): PowerlineConfig {
-  const defaultConfig: PowerlineConfig = {
-    preset: "default",
-    customItems: [],
-    disabledSegments: [],
-    invalidDisabledSegments: [],
-    layout: null,
-    invalidLayoutSegments: [],
-    separator: null,
-    segmentOptions: {},
-    placement: "above",
-    invalidPlacement: null,
-    padding: 1,
-    pills: false,
-    pillBackground: DEFAULT_PILL_BACKGROUND,
-    pillColors: {},
-    pillForeground: "",
-    pillTextColors: {},
-    pillIconForeground: "",
-    pillIconColors: {},
-    pillGroups: [],
-    alwaysShowTokens: false,
-    bold: false,
-    nerdFonts: null,
-    secondaryOverflow: "drop",
-    invalidSecondaryOverflow: null,
-    workingIndicatorPlacement: "editor-border",
-    invalidWorkingIndicatorPlacement: null,
-    welcome: true,
-    stashSharpSShortcut: false,
-    queue: { compactPromptMode: "queue" },
-    sendDelayMs: 0,
-    autoFollowUp: false,
-    workingVibes: {},
-    hiddenExtensionStatusKeys: [],
-  };
+const DEFAULT_PILL_COLORS = {
+  token_in: "terminal:bright-blue",
+  token_out: "terminal:bright-blue",
+  context_pct: "terminal:bright-blue",
+  cost: "terminal:bright-yellow",
+  model: "terminal:bright-magenta",
+  thinking: "terminal:bright-cyan",
+  path: "terminal:bright-blue",
+  git: "terminal:bright-cyan",
+  gitClean: "terminal:bright-green",
+  gitDirty: "terminal:bright-red",
+  shell_mode: "terminal:bright-green",
+  queue: "terminal:bright-yellow",
+};
+const DEFAULT_PILL_TEXT_COLORS = Object.fromEntries(
+  Object.keys(DEFAULT_PILL_COLORS).map((id) => [id, "terminal:black"]),
+);
+const DEFAULT_PILL_GROUPS = [
+  ["token_in", "token_out", "context_pct"],
+  ["model", "thinking"],
+  ["path", "git"],
+];
 
-  const directPreset = normalizePreset(value, presets);
-  if (directPreset) return { ...defaultConfig, preset: directPreset };
-
-  if (!isRecord(value)) return defaultConfig;
+export function parsePowerlineConfig(setting: unknown, presets: readonly StatusLinePreset[]): PowerlineConfig {
+  const value = isRecord(setting) ? setting : {};
+  const preset = normalizePreset(value.preset ?? setting, presets) ?? "default";
+  const useDefaultStyle = preset === "default";
 
   const customItems = normalizeCustomItems(value.customItems);
   const { disabledSegments, invalidDisabledSegments } = normalizeDisabledSegments(value.disabledSegments, customItems);
@@ -495,7 +483,7 @@ export function parsePowerlineConfig(value: unknown, presets: readonly StatusLin
   const { workingIndicatorPlacement, invalidWorkingIndicatorPlacement } = normalizeWorkingIndicatorPlacement(value.workingIndicatorPlacement);
 
   return {
-    preset: normalizePreset(value.preset, presets) ?? defaultConfig.preset,
+    preset,
     customItems,
     disabledSegments,
     invalidDisabledSegments,
@@ -507,18 +495,24 @@ export function parsePowerlineConfig(value: unknown, presets: readonly StatusLin
     invalidPlacement,
     padding: typeof value.padding === "number" && Number.isInteger(value.padding) && value.padding >= 0 && value.padding <= 8
       ? value.padding
-      : defaultConfig.padding,
-    pills: value.pills === true,
-    pillBackground: normalizePillColor(value.pillBackground, DEFAULT_PILL_BACKGROUND),
-    pillColors: normalizePillColorMap(value.pillColors),
-    pillForeground: normalizePillForeground(value.pillForeground, ""),
-    pillTextColors: normalizePillForegroundMap(value.pillTextColors),
+      : 1,
+    pills: typeof value.pills === "boolean" ? value.pills : useDefaultStyle,
+    pillBackground: normalizePillColor(value.pillBackground, useDefaultStyle ? TERMINAL_BACKGROUND : DEFAULT_PILL_BACKGROUND),
+    pillColors: isRecord(value.pillColors)
+      ? normalizePillColorMap(value.pillColors)
+      : useDefaultStyle ? { ...DEFAULT_PILL_COLORS } : {},
+    pillForeground: normalizePillForeground(value.pillForeground, useDefaultStyle ? TERMINAL_FOREGROUND : ""),
+    pillTextColors: isRecord(value.pillTextColors)
+      ? normalizePillForegroundMap(value.pillTextColors)
+      : useDefaultStyle ? { ...DEFAULT_PILL_TEXT_COLORS } : {},
     pillIconForeground: normalizePillIconForeground(value.pillIconForeground, ""),
     pillIconColors: normalizePillIconForegroundMap(value.pillIconColors),
-    pillGroups: normalizePillGroups(value.pillGroups),
-    alwaysShowTokens: value.alwaysShowTokens === true,
-    bold: value.bold === true,
-    nerdFonts: typeof value.nerdFonts === "boolean" ? value.nerdFonts : null,
+    pillGroups: Array.isArray(value.pillGroups)
+      ? normalizePillGroups(value.pillGroups)
+      : useDefaultStyle ? DEFAULT_PILL_GROUPS.map((group) => [...group]) : [],
+    alwaysShowTokens: typeof value.alwaysShowTokens === "boolean" ? value.alwaysShowTokens : useDefaultStyle,
+    bold: typeof value.bold === "boolean" ? value.bold : useDefaultStyle,
+    nerdFonts: typeof value.nerdFonts === "boolean" ? value.nerdFonts : useDefaultStyle ? true : preset === "ascii" ? false : null,
     secondaryOverflow,
     invalidSecondaryOverflow,
     workingIndicatorPlacement,

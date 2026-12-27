@@ -32,7 +32,7 @@ test("parsePowerlineConfig supports object config with custom items", () => {
   assert.equal(config.layout, null);
   assert.deepEqual(config.invalidLayoutSegments, []);
   assert.equal(config.separator, null);
-  assert.equal(config.placement, "above");
+  assert.equal(config.placement, "below");
   assert.equal(config.invalidPlacement, null);
   assert.equal(config.pills, false);
   assert.deepEqual(config.pillColors, {});
@@ -172,8 +172,8 @@ for (const [style, glyph] of [["pipe", "|"], ["slash", "/"]] as const) {
 }
 
 test("parsePowerlineConfig validates primary powerline placement", () => {
-  const below = parsePowerlineConfig(
-    { preset: "compact", placement: "below" },
+  const above = parsePowerlineConfig(
+    { preset: "compact", placement: "above" },
     ["default", "compact"],
   );
   const invalid = parsePowerlineConfig(
@@ -181,9 +181,9 @@ test("parsePowerlineConfig validates primary powerline placement", () => {
     ["default", "compact"],
   );
 
-  assert.equal(below.placement, "below");
-  assert.equal(below.invalidPlacement, null);
-  assert.equal(invalid.placement, "above");
+  assert.equal(above.placement, "above");
+  assert.equal(above.invalidPlacement, null);
+  assert.equal(invalid.placement, "below");
   assert.equal(invalid.invalidPlacement, "sideways");
 });
 

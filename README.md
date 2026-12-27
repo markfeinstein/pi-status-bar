@@ -31,7 +31,7 @@ Customizes the default [pi](https://github.com/badlogic/pi-mono) editor with a p
 
 **Live thinking level indicator** — Shows current thinking level (`🧠 off`, `🧠 med`, etc.) with per-level colors. High, xhigh, and max levels use a rainbow effect inspired by Claude Code's ultrathink.
 
-**Smart defaults** — Nerd Font auto-detection for iTerm, WezTerm, Kitty, Ghostty, Alacritty, and Kaku with ASCII fallbacks. Colors matched to oh-my-pi's dark theme.
+**Smart defaults** — The default preset uses Nerd Font pills colored by your terminal palette. Use the `ascii` preset or set `nerdFonts: false` for non–Nerd Font terminals.
 
 **Git integration** — Async status fetching with 1s cache TTL. Automatically invalidates on file writes/edits. Shows branch, staged (+), unstaged (*), and untracked (?) counts.
 
@@ -84,8 +84,8 @@ Set `powerline.queue.compactPromptMode` to `"native"` if you want `/compact <tex
 
 In `"native"` mode, messages you send while a compaction is running also go to Pi's own queue, which sends them when compaction ends, including when it fails. The default mode is `"queue"`, which holds them in Powerline's post-compaction queue as before.
 
-- `/powerline placement below` — move the primary powerline row below the editor
-- `/powerline placement above` — restore the default placement
+- `/powerline placement below` — put the primary status bar below the editor (the default)
+- `/powerline placement above` — move it above the editor
 - `/powerline placement toggle` — switch between above and below
 
 You can also set it in the agent settings file (`~/.pi/agent/settings.json` by default, or under `PI_CODING_AGENT_DIR`) or project-local `.pi/settings.json`:
@@ -104,7 +104,7 @@ You can also set it in the agent settings file (`~/.pi/agent/settings.json` by d
 
 | Preset | Description |
 |--------|-------------|
-| `default` | Model, thinking, path (basename), git, context, tokens, cost |
+| `default` | Left: path basename, Git branch, model, thinking, shell mode. Right: input tokens, output tokens, context in tokens, reported cost, queue. Second row: extension statuses. |
 | `minimal` | Just path (basename), git, context |
 | `compact` | Model, git, cost, context |
 | `full` | Everything including hostname, time, abbreviated path |
@@ -122,7 +122,7 @@ For typing diagnostics, start Pi with `POWERLINE_DEBUG_PERF=1`, reproduce the sl
 - `POWERLINE_PERF_LAST_PROMPT=0`
 
 Preset selection is saved under `powerline` in the agent settings file and restored on startup.
-Run `/powerline default` to switch back to the default preset.
+Run `/powerline default` to switch back to the default preset. No `powerline` settings or theme file are required to get its layout, grouped pills, terminal colors, or Nerd Font branch icon (`󰘬`). Explicit settings still override these defaults.
 
 ### Custom items from extension statuses
 
@@ -231,7 +231,7 @@ Token and cost totals include usage recorded across the session's billed work; c
 
 ### Pill layout
 
-Set `powerline.pills` to `true` to replace ordinary separators with rounded, filled capsules. The cap glyphs require a Nerd Font; set `nerdFonts` to `true` when terminal-name detection is not sufficient. An explicit `POWERLINE_NERD_FONTS=0|1` environment value still overrides the setting for one terminal.
+The `default` preset uses bold, grouped pills and enables Nerd Fonts. Set `powerline.pills` to `false` for ordinary separators, or to `true` to enable pills on other presets. Explicit `pillColors`, `pillTextColors`, and `pillGroups` replace the preset's maps or groups; use `{}` or `[]` to clear them. An explicit `POWERLINE_NERD_FONTS=0|1` environment value still overrides the setting for one terminal.
 
 ```json
 {
@@ -612,19 +612,19 @@ Configure via preset options: `path: { mode: "full" }`
 
 ## Git polling
 
-By default the git segment polls both branch and dirty state. If background `git status --porcelain` calls interfere with your workflow, use branch-only polling:
+The `default` preset polls only the branch and skips background `git status --porcelain` calls. Set `git.polling` to `"full"` to show staged, unstaged, and untracked counts:
 
 ```json
 {
   "powerline": {
-    "git": { "polling": "branch" }
+    "git": { "polling": "full" }
   }
 }
 ```
 
 Use `"off"` to disable extension-owned git polling entirely and only show the branch reported by Pi when available.
 
-Set `git.statusTtlMs` to refresh the dirty counts less often. The default is `1000` (milliseconds). Edits, writes, and bash commands made by the agent still refresh the counts right away; changes made outside Pi show up after at most the interval. This helps in large repositories, where each `git status` call is slow.
+Set `git.statusTtlMs` to refresh the dirty counts less often. The `default` preset uses `15000` milliseconds; other presets fall back to `1000`. Edits, writes, and bash commands made by the agent still refresh the counts right away; changes made outside Pi show up after at most the interval. This helps in large repositories, where each `git status` call is slow.
 
 ```json
 {

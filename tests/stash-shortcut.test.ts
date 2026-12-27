@@ -329,6 +329,7 @@ async function renderGroupedPillDrop(width: number): Promise<string> {
     powerline: {
       welcome: false,
       pills: true,
+      pillBackground: "#3b4252",
       nerdFonts: true,
       secondaryOverflow: "drop",
       layout: { left: [], right: ["custom:alpha", "custom:wide"], secondary: [] },
@@ -418,7 +419,7 @@ test("outer padding applies to responsive primary and wrapped rows with ANSI and
     const statuses = new Map([["a", "\x1b[31m界é\x1b[0m"], ["b", "bbb"], ["c", "ccc"]]);
     writeFileSync(join(root, "settings.json"), JSON.stringify({
       powerline: {
-        welcome: false, padding, secondaryOverflow: "wrap", separator: "pipe",
+        welcome: false, padding, secondaryOverflow: "wrap", separator: "pipe", pills: false,
         layout: { left: ["custom:a"], right: ["custom:b"], secondary: ["custom:c"] },
         customItems: [...statuses.keys()].map((id) => ({ id, selfColorize: true })),
       },
@@ -545,7 +546,7 @@ test("Git rendering reuses the cwd-owned provider only on demand and refreshes a
     runtime?.disposeFooter();
     // Mirror Pi's applyRuntimeSettings -> bindExtensions -> session_start ordering.
     providerCwd = cwd;
-    writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false, layout, ...powerline } }));
+    writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false, pills: false, layout, ...powerline } }));
     runtime = createCtx({ cwd, footerData, theme: { ...fakeTheme(), fg: (color, text) => `<${color}>${text}</${color}>` } });
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
     calls.length = 0;
@@ -580,12 +581,12 @@ test("Git rendering reuses the cwd-owned provider only on demand and refreshes a
     assert.match(render(), /<success>[^<]*branch-a<\/success>/);
 
     writeFileSync(join(repoA, "dirty"), "untracked again");
-    await start({ git: { hostIcon: true } });
+    await start({ git: { hostIcon: true, polling: "full" } });
     render();
     await waitForGitUpdates();
     assert.ok(render().includes(NERD_ICONS.github));
     assert.match(render(), /<warning>/);
-    await start({ git: { hostIcon: true } }, repoB);
+    await start({ git: { hostIcon: true, polling: "full" } }, repoB);
     const immediate = render();
     assert.match(immediate, /branch-b/);
     assert.doesNotMatch(immediate, /branch-a|<warning>/);
