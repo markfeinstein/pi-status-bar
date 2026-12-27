@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { parsePowerlineConfig, resolvePillForeground } from "../powerline-config.ts";
+import { parseStatusBarConfig, resolvePillForeground } from "../status-bar-config.ts";
 import {
   buildPillUnits,
   PILL_LEFT_CAP,
@@ -207,8 +207,8 @@ test("pill foregrounds separately color a leading icon and text", () => {
   assert.ok(pill.includes("\x1b[1m"));
 });
 
-test("parsePowerlineConfig validates pill settings", () => {
-  const config = parsePowerlineConfig({
+test("parseStatusBarConfig validates pill settings", () => {
+  const config = parseStatusBarConfig({
     pills: true,
     pillBackground: "#1a2b3c",
     pillColors: { path: "#123456", gitClean: "ansi:10", gitDirty: "ansi:9", bad: "nope" },
@@ -235,8 +235,8 @@ test("parsePowerlineConfig validates pill settings", () => {
   assert.equal(config.nerdFonts, true);
 });
 
-test("parsePowerlineConfig accepts terminal ANSI palette colors", () => {
-  const config = parsePowerlineConfig({
+test("parseStatusBarConfig accepts terminal ANSI palette colors", () => {
+  const config = parseStatusBarConfig({
     pillBackground: "ANSI:0",
     pillColors: { path: "ansi:12", bad: "ansi:16" },
     pillForeground: "ansi:7",
@@ -253,8 +253,8 @@ test("parsePowerlineConfig accepts terminal ANSI palette colors", () => {
   assert.deepEqual(config.pillIconColors, { git: "ansi:0" });
 });
 
-test("parsePowerlineConfig accepts named terminal colors", () => {
-  const config = parsePowerlineConfig({
+test("parseStatusBarConfig accepts named terminal colors", () => {
+  const config = parseStatusBarConfig({
     pillBackground: "TERMINAL:BACKGROUND",
     pillColors: { model: "terminal:bright-magenta", bad: "terminal:purple" },
     pillForeground: "terminal:foreground",
@@ -271,8 +271,8 @@ test("parsePowerlineConfig accepts named terminal colors", () => {
   assert.deepEqual(config.pillIconColors, {});
 });
 
-test("parsePowerlineConfig accepts terminal-default foregrounds", () => {
-  const config = parsePowerlineConfig({
+test("parseStatusBarConfig accepts terminal-default foregrounds", () => {
+  const config = parseStatusBarConfig({
     pillForeground: "DEFAULT",
     pillTextColors: { cost: "default" },
     pillIconForeground: "default",
@@ -297,7 +297,7 @@ test("process-local pill foreground overrides are validated", () => {
 });
 
 test("invalid pill settings fall back safely", () => {
-  const config = parsePowerlineConfig({
+  const config = parseStatusBarConfig({
     pillBackground: "red",
     pillForeground: "text",
     pillIconForeground: "muted",
@@ -307,6 +307,6 @@ test("invalid pill settings fall back safely", () => {
     nerdFonts: "yes",
   }, PRESETS);
 
-  const defaults = parsePowerlineConfig(undefined, PRESETS);
+  const defaults = parseStatusBarConfig(undefined, PRESETS);
   assert.deepEqual(config, defaults);
 });

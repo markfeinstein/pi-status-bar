@@ -162,7 +162,7 @@ export class BashModeEditor extends CustomEditor {
   /**
    * The editor's own top border at `width` columns when Pi has embedded a
    * status into it, otherwise null. Pi only ever draws an embedded status into
-   * that one line, so the Powerline frame has to reuse it rather than lay a
+   * that one line, so the Status Bar frame has to reuse it rather than lay a
    * plain rule over it.
    */
   renderEmbeddedTopBorder(width: number): string | null {
@@ -736,7 +736,7 @@ export class BashModeEditor extends CustomEditor {
         })
         .catch((error) => {
           if (controller.signal.aborted) return;
-          console.debug("[powerline-footer] Failed to resolve bash ghost suggestion:", error);
+          console.debug("[pi-status-bar] Failed to resolve bash ghost suggestion:", error);
         });
     }, GHOST_UPDATE_DEBOUNCE_MS);
   }

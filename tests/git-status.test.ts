@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { detectGitHost, getCurrentBranch, getGitRemoteHost, getGitStatus, invalidateGitBranch, invalidateGitStatus, subscribeGitUpdates, waitForGitUpdates } from "../git-status.ts";
 
 function fixture(t: test.TestContext) {
-  const root = mkdtempSync(join(tmpdir(), "powerline-git-status-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-git-status-"));
   t.after(async () => {
     await waitForGitUpdates();
     // A git lookup that hit runGit's timeout resolves before the killed git.exe

@@ -13,12 +13,12 @@ test("editor profiling and A/B switches are opt-in", () => {
   });
 
   assert.deepEqual(readEditorPerfOptions({
-    POWERLINE_DEBUG_PERF: "1",
-    POWERLINE_PERF_FAST_RENDER: "0",
-    POWERLINE_PERF_EDITOR_CHROME: "0",
-    POWERLINE_PERF_WIDGETS: "0",
-    POWERLINE_PERF_BASH_WIDGETS: "0",
-    POWERLINE_PERF_LAST_PROMPT: "0",
+    PI_STATUS_BAR_DEBUG_PERF: "1",
+    PI_STATUS_BAR_PERF_FAST_RENDER: "0",
+    PI_STATUS_BAR_PERF_EDITOR_CHROME: "0",
+    PI_STATUS_BAR_PERF_WIDGETS: "0",
+    PI_STATUS_BAR_PERF_BASH_WIDGETS: "0",
+    PI_STATUS_BAR_PERF_LAST_PROMPT: "0",
   }), {
     enabled: true,
     fastRender: false,
@@ -30,7 +30,7 @@ test("editor profiling and A/B switches are opt-in", () => {
 });
 
 test("editor profiler reports timings, counts, and draft size", () => {
-  const profiler = new EditorPerfProfiler(readEditorPerfOptions({ POWERLINE_DEBUG_PERF: "1" }));
+  const profiler = new EditorPerfProfiler(readEditorPerfOptions({ PI_STATUS_BAR_DEBUG_PERF: "1" }));
 
   profiler.measure("input.total", () => 42);
   profiler.count("editor.render.fast-hit");

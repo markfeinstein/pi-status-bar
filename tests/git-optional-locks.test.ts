@@ -49,7 +49,7 @@ test("footer git polling handles a synchronous spawn failure", async (t) => {
   syncBuiltinESMExports();
   try {
     invalidateGitStatus();
-    const cwd = mkdtempSync(join(tmpdir(), "powerline-git-spawn-"));
+    const cwd = mkdtempSync(join(tmpdir(), "status-bar-git-spawn-"));
     const fallback = { branch: "main", staged: 0, unstaged: 0, untracked: 0 };
     assert.deepEqual(getGitStatus("main", "full", cwd), fallback);
     await assert.doesNotReject(waitForGitUpdates());
@@ -70,7 +70,7 @@ test("bash git completions hide Windows child consoles", () => {
 // Guards the regression end to end, via a `git` shim on PATH: the footer polls
 // every repo the user visits, so it must never take `.git/index.lock`.
 test("the git process the footer spawns receives GIT_OPTIONAL_LOCKS=0", { skip: process.platform === "win32" ? "POSIX shim" : false }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "powerline-git-locks-"));
+  const dir = mkdtempSync(join(tmpdir(), "status-bar-git-locks-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   const log = join(dir, "calls.log");

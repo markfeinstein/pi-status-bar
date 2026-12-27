@@ -1,6 +1,6 @@
 // working-vibes.ts
 // AI-generated contextual working messages that match a user's preferred theme/vibe.
-// Uses module-level state (matching powerline-footer pattern).
+// Uses module-level state (matching pi-status-bar pattern).
 
 import type { AssistantMessage, Context, Model, ProviderStreamOptions } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";

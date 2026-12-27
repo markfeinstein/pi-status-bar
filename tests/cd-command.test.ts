@@ -10,8 +10,8 @@ const cdCommandSource = readFileSync(new URL("../cd-command.ts", import.meta.url
 const indexSource = readFileSync(new URL("../index.ts", import.meta.url), "utf-8");
 
 test("resolveCdTarget supports current, relative, home, and invalid directories", () => {
-  const root = mkdtempSync(join(tmpdir(), "powerline-cd-root-"));
-  const home = mkdtempSync(join(tmpdir(), "powerline-cd-home-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-cd-root-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-cd-home-"));
   const child = join(root, "child");
   const homeProject = join(home, "project");
   mkdirSync(child);
@@ -27,8 +27,8 @@ test("resolveCdTarget supports current, relative, home, and invalid directories"
 });
 
 test("cd argument completions suggest directories and quick picks", () => {
-  const root = mkdtempSync(join(tmpdir(), "powerline-cd-complete-root-"));
-  const home = mkdtempSync(join(tmpdir(), "powerline-cd-complete-home-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-cd-complete-root-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-cd-complete-home-"));
   mkdirSync(join(root, "child"));
   mkdirSync(join(root, "My Folder"));
   writeFileSync(join(root, "file.txt"), "not a directory");
@@ -51,7 +51,7 @@ test("cd argument completions suggest directories and quick picks", () => {
 
 test("cd command cleans up the forked session when switching is cancelled", async () => {
   const originalCwd = process.cwd();
-  const root = mkdtempSync(join(tmpdir(), "powerline-cd-command-root-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-cd-command-root-"));
   const target = join(root, "target");
   const sessionDir = join(root, "sessions");
   mkdirSync(target);
@@ -93,7 +93,7 @@ test("cd command cleans up the forked session when switching is cancelled", asyn
 
 test("cd command preserves the target session after a post-apply switch error", async () => {
   const originalCwd = process.cwd();
-  const root = mkdtempSync(join(tmpdir(), "powerline-cd-post-apply-root-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-cd-post-apply-root-"));
   const target = join(root, "target");
   const sessionDir = join(root, "sessions");
   mkdirSync(target);

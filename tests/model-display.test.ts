@@ -56,9 +56,9 @@ function renderModel(
 }
 
 test("model display uses provider icons and compact family-first names", () => {
-  const savedOverride = process.env.POWERLINE_NERD_FONTS;
+  const savedOverride = process.env.PI_STATUS_BAR_NERD_FONTS;
   try {
-    delete process.env.POWERLINE_NERD_FONTS;
+    delete process.env.PI_STATUS_BAR_NERD_FONTS;
     setNerdFontsPreference(true);
 
     assert.equal(
@@ -103,15 +103,15 @@ test("model display uses provider icons and compact family-first names", () => {
     );
   } finally {
     setNerdFontsPreference(null);
-    if (savedOverride === undefined) delete process.env.POWERLINE_NERD_FONTS;
-    else process.env.POWERLINE_NERD_FONTS = savedOverride;
+    if (savedOverride === undefined) delete process.env.PI_STATUS_BAR_NERD_FONTS;
+    else process.env.PI_STATUS_BAR_NERD_FONTS = savedOverride;
   }
 });
 
 test("qualified model display keeps the exact provider and id", () => {
-  const savedOverride = process.env.POWERLINE_NERD_FONTS;
+  const savedOverride = process.env.PI_STATUS_BAR_NERD_FONTS;
   try {
-    delete process.env.POWERLINE_NERD_FONTS;
+    delete process.env.PI_STATUS_BAR_NERD_FONTS;
     setNerdFontsPreference(true);
 
     assert.equal(
@@ -123,7 +123,7 @@ test("qualified model display keeps the exact provider and id", () => {
     );
   } finally {
     setNerdFontsPreference(null);
-    if (savedOverride === undefined) delete process.env.POWERLINE_NERD_FONTS;
-    else process.env.POWERLINE_NERD_FONTS = savedOverride;
+    if (savedOverride === undefined) delete process.env.PI_STATUS_BAR_NERD_FONTS;
+    else process.env.PI_STATUS_BAR_NERD_FONTS = savedOverride;
   }
 });

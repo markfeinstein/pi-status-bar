@@ -65,7 +65,7 @@ test("parseVibeGenerateArgs supports multi-word themes", () => {
 
 
 test("working-vibe color styles semantic, hex, and rainbow messages", () => {
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 
@@ -111,7 +111,7 @@ test("working-vibe color styles semantic, hex, and rainbow messages", () => {
 });
 
 test("file vibes accept ellipsis suffixes, reject malformed entries, and use script-appropriate ellipses", () => {
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 
@@ -160,7 +160,7 @@ test("file vibes accept ellipsis suffixes, reject malformed entries, and use scr
 
 test("generateVibesBatch includes a system prompt so faux providers can return text", async () => {
   const links = ensurePiModuleLinks();
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 
@@ -225,7 +225,7 @@ test("generateVibesBatch includes a system prompt so faux providers can return t
 
 test("generateVibesBatch forwards resolved provider env, credential base URL, and session ID", async () => {
   const links = ensurePiModuleLinks();
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 
@@ -289,7 +289,7 @@ test("generateVibesBatch forwards resolved provider env, credential base URL, an
 
 test("generateVibesBatch parses thinking suffix separately from model id", async () => {
   const links = ensurePiModuleLinks();
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 
@@ -367,7 +367,7 @@ test("generateVibesBatch parses thinking suffix separately from model id", async
 
 test("auto model spec follows the session's active model at generation time", async () => {
   const links = ensurePiModuleLinks();
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 
@@ -436,7 +436,7 @@ test("auto model spec follows the session's active model at generation time", as
 
 test("on-demand vibe generation includes a system prompt for providers that require instructions", async () => {
   const links = ensurePiModuleLinks();
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 
@@ -505,7 +505,7 @@ test("on-demand vibe generation includes a system prompt for providers that requ
 });
 
 test("on-demand vibe generation silently ignores stale contexts but logs unrelated failures", async () => {
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   const originalDebug = console.debug;
   process.env.HOME = home;
@@ -554,7 +554,7 @@ test("on-demand vibe generation silently ignores stale contexts but logs unrelat
 
 test("generateVibesBatch preserves provider errors instead of reporting an empty response", async () => {
   const links = ensurePiModuleLinks();
-  const home = mkdtempSync(join(tmpdir(), "powerline-vibes-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-vibes-home-"));
   const previousHome = process.env.HOME;
   process.env.HOME = home;
 

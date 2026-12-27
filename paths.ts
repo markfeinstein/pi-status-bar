@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -23,6 +23,19 @@ export function getAgentDir(): string {
 
 export function getAgentPath(...segments: string[]): string {
   return join(getAgentDir(), ...segments);
+}
+
+// Move the previous fork's queue and history together. Never overwrite an
+// existing destination (which can already have data from this extension).
+export function migrateStatusBarState(): void {
+  const legacy = getAgentPath("powerline-footer");
+  const current = getAgentPath("pi-status-bar");
+  if (existsSync(current) || !existsSync(legacy)) return;
+  try {
+    renameSync(legacy, current);
+  } catch (error) {
+    console.debug("[pi-status-bar] Could not migrate the previous state directory:", error);
+  }
 }
 
 export function getLegacyPiPath(...segments: string[]): string {

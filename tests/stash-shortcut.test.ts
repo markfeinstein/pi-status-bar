@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { matchesStashShortcutInput } from "../shortcuts.ts";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { PowerlineQueueStore } from "../queue/store.ts";
+import { StatusBarQueueStore } from "../queue/store.ts";
 import childProcess from "node:child_process";
 import type { ReadonlyFooterDataProvider } from "@earendil-works/pi-coding-agent";
 import { waitForGitUpdates } from "../git-status.ts";
@@ -25,12 +25,12 @@ function projectSessionsPath(agentDir: string, cwd: string): string {
 
 function writeAgentSettings(agentDir: string): void {
   mkdirSync(agentDir, { recursive: true });
-  writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ powerline: { welcome: false } }));
+  writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ statusBar: { welcome: false } }));
 }
 
 function writeStashHistory(agentDir: string, history: string[]): void {
-  mkdirSync(join(agentDir, "powerline-footer"), { recursive: true });
-  writeFileSync(join(agentDir, "powerline-footer", "stash-history.json"), JSON.stringify({ version: 1, history }));
+  mkdirSync(join(agentDir, "pi-status-bar"), { recursive: true });
+  writeFileSync(join(agentDir, "pi-status-bar", "stash-history.json"), JSON.stringify({ version: 1, history }));
 }
 
 function sessionLine(text: string, timestamp: number): string {
@@ -87,7 +87,7 @@ interface TestPi {
   sendUserMessage(): void;
 }
 
-async function loadPowerline(agentDir: string) {
+async function loadStatusBar(agentDir: string) {
   const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
   process.env.PI_CODING_AGENT_DIR = agentDir;
   const moduleUrl = new URL("../index.ts", import.meta.url);
@@ -219,9 +219,9 @@ function createCtx(options: { cwd: string; mode?: "tui" | "rpc"; sessionId?: str
 }
 
 test("pill layout renders one grouped rounded capsule below the editor", async () => {
-  const root = mkdtempSync(join(tmpdir(), "powerline-pill-layout-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-pill-layout-"));
   writeFileSync(join(root, "settings.json"), JSON.stringify({
-    powerline: {
+    statusBar: {
       welcome: false,
       placement: "below",
       padding: 0,
@@ -240,7 +240,7 @@ test("pill layout renders one grouped rounded capsule below the editor", async (
     getAvailableProviderCount: () => 0,
     onBranchChange: () => () => {},
   };
-  const { extension, restoreEnv } = await loadPowerline(root);
+  const { extension, restoreEnv } = await loadStatusBar(root);
   const fake = createFakePi();
   const runtime = createCtx({ cwd: root, footerData });
 
@@ -248,8 +248,8 @@ test("pill layout renders one grouped rounded capsule below the editor", async (
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
 
-    assert.equal(runtime.widgetPlacements.get("powerline-top"), "belowEditor");
-    const rendered = runtime.widgets.get("powerline-top")!.render(240).join("\n");
+    assert.equal(runtime.widgetPlacements.get("status-bar-top"), "belowEditor");
+    const rendered = runtime.widgets.get("status-bar-top")!.render(240).join("\n");
     assert.equal(rendered.split(PILL_LEFT_CAP).length - 1, 1);
     assert.equal(rendered.split(PILL_RIGHT_CAP).length - 1, 1);
     assert.ok(rendered.includes("\x1b[48;2;173;155;196m"), "model pill color is applied");
@@ -264,9 +264,9 @@ test("pill layout renders one grouped rounded capsule below the editor", async (
 });
 
 test("responsive secondary content is dropped without wrapping", async () => {
-  const root = mkdtempSync(join(tmpdir(), "powerline-secondary-footer-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-secondary-footer-"));
   writeFileSync(join(root, "settings.json"), JSON.stringify({
-    powerline: {
+    statusBar: {
       welcome: false,
       placement: "below",
       layout: { left: ["model"], right: [], secondary: ["custom:review"] },
@@ -279,7 +279,7 @@ test("responsive secondary content is dropped without wrapping", async () => {
     getAvailableProviderCount: () => 0,
     onBranchChange: () => () => {},
   };
-  const { extension, restoreEnv } = await loadPowerline(root);
+  const { extension, restoreEnv } = await loadStatusBar(root);
   const fake = createFakePi();
   const runtime = createCtx({ cwd: root, footerData });
 
@@ -287,31 +287,31 @@ test("responsive secondary content is dropped without wrapping", async () => {
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
 
-    assert.equal(runtime.widgets.has("powerline-secondary"), false);
-    assert.equal(runtime.widgetPlacements.get("powerline-top"), "belowEditor");
+    assert.equal(runtime.widgets.has("status-bar-secondary"), false);
+    assert.equal(runtime.widgetPlacements.get("status-bar-top"), "belowEditor");
     assert.ok(runtime.footer, "custom footer is installed");
 
-    const narrowPrimary = runtime.widgets.get("powerline-top")!.render(16).join("\n");
+    const narrowPrimary = runtime.widgets.get("status-bar-top")!.render(16).join("\n");
     const narrowFooter = runtime.footer!.render(16).join("\n");
     assert.match(narrowPrimary, /test/);
     assert.doesNotMatch(narrowPrimary, /ready/);
     assert.equal(narrowFooter, "");
 
-    const widePrimary = runtime.widgets.get("powerline-top")!.render(200).join("\n");
+    const widePrimary = runtime.widgets.get("status-bar-top")!.render(200).join("\n");
     assert.equal(runtime.footer!.render(200).length, 0, "footer returns no fabricated blank line without overflow");
     assert.equal(widePrimary.match(/review.*ready/g)?.length, 1);
 
-    await fake.commands.get("powerline")!.handler("placement above", runtime.ctx);
-    assert.equal(runtime.widgetPlacements.get("powerline-top"), "aboveEditor");
-    assert.equal(runtime.widgets.has("powerline-secondary"), false);
+    await fake.commands.get("status-bar")!.handler("placement above", runtime.ctx);
+    assert.equal(runtime.widgetPlacements.get("status-bar-top"), "aboveEditor");
+    assert.equal(runtime.widgets.has("status-bar-secondary"), false);
     assert.equal(runtime.footer!.render(16).join("\n"), "");
 
-    await fake.commands.get("powerline")!.handler("", runtime.ctx);
+    await fake.commands.get("status-bar")!.handler("", runtime.ctx);
     assert.equal(runtime.footer, undefined, "disable restores Pi's footer");
     assert.equal(runtime.widgets.size, 0);
-    await fake.commands.get("powerline")!.handler("", runtime.ctx);
+    await fake.commands.get("status-bar")!.handler("", runtime.ctx);
     assert.ok(runtime.footer, "re-enable reinstalls the custom footer");
-    assert.equal(runtime.widgets.has("powerline-secondary"), false);
+    assert.equal(runtime.widgets.has("status-bar-secondary"), false);
     assert.equal(runtime.footer!.render(16).join("\n"), "");
   } finally {
     await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
@@ -321,12 +321,12 @@ test("responsive secondary content is dropped without wrapping", async () => {
 });
 
 async function renderGroupedPillDrop(width: number): Promise<string> {
-  const root = mkdtempSync(join(tmpdir(), "powerline-grouped-pill-drop-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-grouped-pill-drop-"));
   const statuses = new Map([[
     "alpha", "alpha-one",
   ], ["wide", "this-status-is-far-too-wide"]]);
   writeFileSync(join(root, "settings.json"), JSON.stringify({
-    powerline: {
+    statusBar: {
       welcome: false,
       pills: true,
       pillBackground: "#3b4252",
@@ -343,14 +343,14 @@ async function renderGroupedPillDrop(width: number): Promise<string> {
     getAvailableProviderCount: () => 0,
     onBranchChange: () => () => {},
   };
-  const { extension, restoreEnv } = await loadPowerline(root);
+  const { extension, restoreEnv } = await loadStatusBar(root);
   const fake = createFakePi();
   const runtime = createCtx({ cwd: root, footerData });
 
   try {
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
-    return runtime.widgets.get("powerline-top")!.render(width).join("\\n");
+    return runtime.widgets.get("status-bar-top")!.render(width).join("\\n");
   } finally {
     await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
     restoreEnv();
@@ -359,10 +359,10 @@ async function renderGroupedPillDrop(width: number): Promise<string> {
 }
 
 async function renderSecondaryOverflowFooter(secondaryOverflow: string | undefined, width: number): Promise<string[]> {
-  const root = mkdtempSync(join(tmpdir(), "powerline-secondary-overflow-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-secondary-overflow-"));
   const statuses = new Map([["alpha", "alpha-one"], ["wide", "this-status-is-far-too-wide"], ["bravo", "bravo-two"], ["charlie", "charlie-3"]]);
   writeFileSync(join(root, "settings.json"), JSON.stringify({
-    powerline: {
+    statusBar: {
       welcome: false,
       ...(secondaryOverflow === undefined ? {} : { secondaryOverflow }),
       layout: { left: ["model"], right: [], secondary: [...statuses.keys()].map((id) => `custom:${id}`) },
@@ -375,7 +375,7 @@ async function renderSecondaryOverflowFooter(secondaryOverflow: string | undefin
     getAvailableProviderCount: () => 0,
     onBranchChange: () => () => {},
   };
-  const { extension, restoreEnv } = await loadPowerline(root);
+  const { extension, restoreEnv } = await loadStatusBar(root);
   const fake = createFakePi();
   const runtime = createCtx({ cwd: root, footerData });
 
@@ -389,6 +389,43 @@ async function renderSecondaryOverflowFooter(secondaryOverflow: string | undefin
     fs.rmSync(root, { recursive: true, force: true });
   }
 }
+
+test("the renamed commands migrate previous project settings and state", async () => {
+  const root = mkdtempSync(join(tmpdir(), "status-bar-migration-"));
+  const legacyState = join(root, "powerline-footer");
+  mkdirSync(legacyState);
+  writeFileSync(join(legacyState, "inbox.jsonl"), "");
+  const settingsPath = join(root, ".pi", "settings.json");
+  mkdirSync(join(root, ".pi"));
+  writeFileSync(settingsPath, JSON.stringify({
+    powerline: { welcome: false, placement: "above", workingIndicatorPlacement: "above-powerline" },
+    powerlineShortcuts: { reply: "ctrl+shift+r" },
+  }));
+  const { extension, restoreEnv } = await loadStatusBar(root);
+  const fake = createFakePi();
+  const runtime = createCtx({ cwd: root });
+  try {
+    extension(fake.pi);
+    assert.equal(fake.commands.has("powerline"), false);
+    assert.equal(fake.commands.has("powerline-perf"), false);
+    assert.ok(fake.commands.has("status-bar-perf"));
+    assert.ok(fs.existsSync(join(root, "pi-status-bar", "inbox.jsonl")));
+    assert.equal(fs.existsSync(legacyState), false);
+
+    await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
+    assert.equal(runtime.widgetPlacements.get("status-bar-top"), "aboveEditor");
+    await fake.commands.get("status-bar")!.handler("placement below", runtime.ctx);
+    assert.equal(runtime.widgetPlacements.get("status-bar-top"), "belowEditor");
+    assert.deepEqual(JSON.parse(readFileSync(settingsPath, "utf8")), {
+      statusBar: { welcome: false, placement: "below", workingIndicatorPlacement: "above-status-bar" },
+      statusBarShortcuts: { reply: "ctrl+shift+r" },
+    });
+  } finally {
+    await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
+    restoreEnv();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("grouped pills trim trailing segments before drop", async () => {
   const rendered = await renderGroupedPillDrop(24);
@@ -415,10 +452,10 @@ test("secondary overflow drops non-fitting rows by default and wraps when opted 
 
 test("outer padding applies to responsive primary and wrapped rows with ANSI and Unicode widths", async () => {
   const render = async (padding: number | undefined) => {
-    const root = mkdtempSync(join(tmpdir(), "powerline-padding-"));
+    const root = mkdtempSync(join(tmpdir(), "status-bar-padding-"));
     const statuses = new Map([["a", "\x1b[31m界é\x1b[0m"], ["b", "bbb"], ["c", "ccc"]]);
     writeFileSync(join(root, "settings.json"), JSON.stringify({
-      powerline: {
+      statusBar: {
         welcome: false, padding, secondaryOverflow: "wrap", separator: "pipe", pills: false,
         layout: { left: ["custom:a"], right: ["custom:b"], secondary: ["custom:c"] },
         customItems: [...statuses.keys()].map((id) => ({ id, selfColorize: true })),
@@ -430,14 +467,14 @@ test("outer padding applies to responsive primary and wrapped rows with ANSI and
       getAvailableProviderCount: () => 0,
       onBranchChange: () => () => {},
     };
-    const { extension, restoreEnv } = await loadPowerline(root);
+    const { extension, restoreEnv } = await loadStatusBar(root);
     const fake = createFakePi();
     const runtime = createCtx({ cwd: root, footerData });
     try {
       extension(fake.pi);
       await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
       return Array.from({ length: 41 }, (_, width) => ({
-        primary: runtime.widgets.get("powerline-top")!.render(width),
+        primary: runtime.widgets.get("status-bar-top")!.render(width),
         secondary: runtime.footer!.render(width),
       }));
     } finally {
@@ -472,11 +509,11 @@ test("outer padding applies to responsive primary and wrapped rows with ANSI and
 });
 
 test("web frontends outside the TUI receive only the primary bar widget", async () => {
-  const root = mkdtempSync(join(tmpdir(), "powerline-rpc-widgets-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-rpc-widgets-"));
   writeFileSync(join(root, "settings.json"), JSON.stringify({
-    powerline: { welcome: false, layout: { left: ["model"], right: [], secondary: [] } },
+    statusBar: { welcome: false, layout: { left: ["model"], right: [], secondary: [] } },
   }));
-  const { extension, restoreEnv } = await loadPowerline(root);
+  const { extension, restoreEnv } = await loadStatusBar(root);
   const fake = createFakePi();
   const runtime = createCtx({ cwd: root, mode: "rpc" });
 
@@ -484,8 +521,8 @@ test("web frontends outside the TUI receive only the primary bar widget", async 
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
 
-    assert.deepEqual([...runtime.widgets.keys()], ["powerline-top"]);
-    assert.match(runtime.widgets.get("powerline-top")!.render(120).join("\n"), /test/);
+    assert.deepEqual([...runtime.widgets.keys()], ["status-bar-top"]);
+    assert.match(runtime.widgets.get("status-bar-top")!.render(120).join("\n"), /test/);
   } finally {
     await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
     restoreEnv();
@@ -493,7 +530,7 @@ test("web frontends outside the TUI receive only the primary bar widget", async 
   }
 });
 async function createStashGeneration(agentDir: string, cwd: string, sessionId: string, text = "") {
-  const loaded = await loadPowerline(agentDir);
+  const loaded = await loadStatusBar(agentDir);
   const fake = createFakePi();
   loaded.extension(fake.pi);
   const runtime = createCtx({ cwd, sessionId, text });
@@ -501,13 +538,13 @@ async function createStashGeneration(agentDir: string, cwd: string, sessionId: s
     runtime,
     start: (reason: string) => fake.handlers.get("session_start")?.({ reason }, runtime.ctx),
     shutdown: (reason: string) => fake.handlers.get("session_shutdown")?.({ reason }, runtime.ctx),
-    togglePowerline: () => fake.commands.get("powerline")!.handler("", runtime.ctx),
+    toggleStatusBar: () => fake.commands.get("status-bar")!.handler("", runtime.ctx),
     restoreEnv: loaded.restoreEnv,
   };
 }
 
 test("Git rendering reuses the cwd-owned provider only on demand and refreshes across sessions", async (t) => {
-  const root = mkdtempSync(join(tmpdir(), "powerline-git-display-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-git-display-"));
   const repoA = join(root, "repo-a");
   const repoB = join(root, "repo-b");
   for (const [cwd, branch, host] of [[repoA, "branch-a", "github.com"], [repoB, "branch-b", "gitlab.com"]]) {
@@ -516,9 +553,9 @@ test("Git rendering reuses the cwd-owned provider only on demand and refreshes a
     childProcess.execFileSync("git", ["remote", "add", "origin", `https://${host}/owner/repo`], { cwd });
   }
   writeFileSync(join(repoA, "dirty"), "untracked");
-  const oldFonts = process.env.POWERLINE_NERD_FONTS;
-  process.env.POWERLINE_NERD_FONTS = "1";
-  const { extension, restoreEnv } = await loadPowerline(root);
+  const oldFonts = process.env.PI_STATUS_BAR_NERD_FONTS;
+  process.env.PI_STATUS_BAR_NERD_FONTS = "1";
+  const { extension, restoreEnv } = await loadStatusBar(root);
   const fake = createFakePi();
   let providerCwd = repoA;
   let allowBranchRead = false;
@@ -542,16 +579,16 @@ test("Git rendering reuses the cwd-owned provider only on demand and refreshes a
   let runtime: ReturnType<typeof createCtx> | undefined;
   const layout = { left: ["git"], right: [], secondary: [] };
   const hiddenCounts = { showStaged: false, showUnstaged: false, showUntracked: false };
-  const start = async (powerline: Record<string, unknown>, cwd = repoA) => {
+  const start = async (statusBar: Record<string, unknown>, cwd = repoA) => {
     runtime?.disposeFooter();
     // Mirror Pi's applyRuntimeSettings -> bindExtensions -> session_start ordering.
     providerCwd = cwd;
-    writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false, pills: false, layout, ...powerline } }));
+    writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: { welcome: false, pills: false, layout, ...statusBar } }));
     runtime = createCtx({ cwd, footerData, theme: { ...fakeTheme(), fg: (color, text) => `<${color}>${text}</${color}>` } });
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
     calls.length = 0;
   };
-  const render = () => runtime!.widgets.get("powerline-top")!.render(240).join("\n");
+  const render = () => runtime!.widgets.get("status-bar-top")!.render(240).join("\n");
   try {
     extension(fake.pi);
     for (const settings of [
@@ -602,25 +639,25 @@ test("Git rendering reuses the cwd-owned provider only on demand and refreshes a
     if (runtime) await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
     t.mock.restoreAll();
     syncBuiltinESMExports();
-    if (oldFonts === undefined) delete process.env.POWERLINE_NERD_FONTS;
-    else process.env.POWERLINE_NERD_FONTS = oldFonts;
+    if (oldFonts === undefined) delete process.env.PI_STATUS_BAR_NERD_FONTS;
+    else process.env.PI_STATUS_BAR_NERD_FONTS = oldFonts;
     restoreEnv();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("footer queue demand follows resolved layout while preview and picker stay independent", async () => {
-  for (const powerline of [
+  for (const statusBar of [
     { preset: "full", disabledSegments: ["queue"] },
     { layout: { left: ["model"], right: [], secondary: [] } },
     { layout: { left: [], right: [], secondary: ["queue"] } },
   ]) {
-    const root = mkdtempSync(join(tmpdir(), "powerline-queue-display-"));
-    writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false, ...powerline } }));
-    const inbox = join(root, "powerline-footer", "inbox.jsonl");
-    const store = new PowerlineQueueStore(inbox, join(root, "projects.json"));
+    const root = mkdtempSync(join(tmpdir(), "status-bar-queue-display-"));
+    writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: { welcome: false, ...statusBar } }));
+    const inbox = join(root, "pi-status-bar", "inbox.jsonl");
+    const store = new StatusBarQueueStore(inbox, join(root, "projects.json"));
     store.add({ text: "independent preview", source: { cwd: root }, target: { kind: "global" }, intent: "follow-up" });
-    const { extension, restoreEnv } = await loadPowerline(root);
+    const { extension, restoreEnv } = await loadStatusBar(root);
     const fake = createFakePi();
     const runtime = createCtx({ cwd: root, customInputs: [["\x1b"]] });
     const originalRead = fs.readFileSync;
@@ -633,13 +670,13 @@ test("footer queue demand follows resolved layout while preview and picker stay 
         return Reflect.apply(originalRead, fs, [path, ...args]);
       }) as typeof fs.readFileSync;
       syncBuiltinESMExports();
-      const renderFooter = () => runtime.widgets.get("powerline-top")!.render(120);
-      if (powerline.layout?.secondary.includes("queue")) assert.throws(renderFooter, denied);
+      const renderFooter = () => runtime.widgets.get("status-bar-top")!.render(120);
+      if (statusBar.layout?.secondary.includes("queue")) assert.throws(renderFooter, denied);
       else assert.doesNotThrow(renderFooter);
-      assert.throws(() => runtime.widgets.get("powerline-queue-preview")!.render(120), denied);
+      assert.throws(() => runtime.widgets.get("status-bar-queue-preview")!.render(120), denied);
       fs.readFileSync = originalRead;
       syncBuiltinESMExports();
-      assert.match(runtime.widgets.get("powerline-queue-preview")!.render(120).join("\n"), /queued: independent preview/);
+      assert.match(runtime.widgets.get("status-bar-queue-preview")!.render(120).join("\n"), /queued: independent preview/);
       await fake.commands.get("queue")!.handler("", runtime.ctx);
       assert.equal(runtime.customTitles.length, 1, "queue picker opens independently of footer layout");
     } finally {
@@ -685,9 +722,9 @@ test("stash shortcut stays in terminal/editor fallback routing", () => {
 });
 
 test("Ctrl+S toggles the stash only from the focused editor", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-stash-ctrl-s-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-stash-ctrl-s-"));
   writeAgentSettings(agentDir);
-  const { extension, restoreEnv } = await loadPowerline(agentDir);
+  const { extension, restoreEnv } = await loadStatusBar(agentDir);
   const { KeybindingsManager } = await import(new URL("../node_modules/@earendil-works/pi-coding-agent/dist/core/keybindings.js", import.meta.url).href);
   const fake = createFakePi();
   const runtime = createCtx({ cwd: agentDir, text: "draft" });
@@ -721,10 +758,10 @@ test("Ctrl+S toggles the stash only from the focused editor", async () => {
 });
 
 test("agent_end leaves an active stash untouched until explicit restore", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-stash-agent-end-"));
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-stash-cwd-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-stash-agent-end-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-stash-cwd-"));
   writeAgentSettings(agentDir);
-  const { extension, restoreEnv } = await loadPowerline(agentDir);
+  const { extension, restoreEnv } = await loadStatusBar(agentDir);
 
   try {
     const fake = createFakePi();
@@ -753,8 +790,8 @@ test("agent_end leaves an active stash untouched until explicit restore", async 
 });
 
 test("reload transfers an active stash to the next extension generation", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-stash-reload-"));
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-stash-reload-cwd-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-stash-reload-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-stash-reload-cwd-"));
   const sessionId = `reload-${Date.now()}-${Math.random()}`;
   writeAgentSettings(agentDir);
   const oldGeneration = await createStashGeneration(agentDir, cwd, sessionId, "draft across reload");
@@ -780,8 +817,8 @@ test("reload transfers an active stash to the next extension generation", async 
 });
 
 test("reload stash handoff does not leak to a different session", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-stash-isolation-"));
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-stash-isolation-cwd-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-stash-isolation-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-stash-isolation-cwd-"));
   const sourceId = `source-${Date.now()}-${Math.random()}`;
   writeAgentSettings(agentDir);
   const source = await createStashGeneration(agentDir, cwd, sourceId, "private draft");
@@ -811,9 +848,9 @@ test("reload stash handoff does not leak to a different session", async () => {
   }
 });
 
-test("quit and Powerline disable clear active stash reload state", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-stash-quit-"));
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-stash-quit-cwd-"));
+test("quit and Status Bar disable clear active stash reload state", async () => {
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-stash-quit-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-stash-quit-cwd-"));
   const sessionId = `quit-${Date.now()}-${Math.random()}`;
   writeAgentSettings(agentDir);
   const oldGeneration = await createStashGeneration(agentDir, cwd, sessionId, "discard on quit");
@@ -832,7 +869,7 @@ test("quit and Powerline disable clear active stash reload state", async () => {
 
     await disabled.start("startup");
     disabled.runtime.sendTerminalInput("\x1bs");
-    await disabled.togglePowerline();
+    await disabled.toggleStatusBar();
     await disabled.shutdown("reload");
     await afterDisable.start("reload");
     afterDisable.runtime.sendTerminalInput("\x1bs");
@@ -850,8 +887,8 @@ test("quit and Powerline disable clear active stash reload state", async () => {
 });
 
 test("reload stash handoff is consumed only once", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-stash-one-shot-"));
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-stash-one-shot-cwd-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-stash-one-shot-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-stash-one-shot-cwd-"));
   const sessionId = `one-shot-${Date.now()}-${Math.random()}`;
   writeAgentSettings(agentDir);
   const oldGeneration = await createStashGeneration(agentDir, cwd, sessionId, "consume once");
@@ -881,14 +918,14 @@ test("reload stash handoff is consumed only once", async () => {
 });
 
 test("stash history can open stashed prompts without reading project JSONL", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-stash-history-fast-"));
-  const cwd = "/tmp/powerline-stash-history-cwd";
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-stash-history-fast-"));
+  const cwd = "/tmp/status-bar-stash-history-cwd";
   writeAgentSettings(agentDir);
   writeStashHistory(agentDir, ["saved stash"]);
   const sessionsPath = projectSessionsPath(agentDir, cwd);
   mkdirSync(sessionsPath, { recursive: true });
   writeFileSync(join(sessionsPath, "broken.jsonl"), '{"type":"message","message":{"role":"user",');
-  const { extension, restoreEnv } = await loadPowerline(agentDir);
+  const { extension, restoreEnv } = await loadStatusBar(agentDir);
 
   try {
     const fake = createFakePi();
@@ -905,8 +942,8 @@ test("stash history can open stashed prompts without reading project JSONL", asy
 });
 
 test("stash history loads project prompts on demand from bounded newest files", async () => {
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-project-history-"));
-  const cwd = "/tmp/powerline-project-history-cwd";
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-project-history-"));
+  const cwd = "/tmp/status-bar-project-history-cwd";
   writeAgentSettings(agentDir);
   writeStashHistory(agentDir, ["saved stash"]);
   const sessionsPath = projectSessionsPath(agentDir, cwd);
@@ -924,7 +961,7 @@ test("stash history loads project prompts on demand from bounded newest files", 
   const oldTime = new Date(now - 100_000);
   utimesSync(oldBrokenPath, oldTime, oldTime);
 
-  const { extension, restoreEnv } = await loadPowerline(agentDir);
+  const { extension, restoreEnv } = await loadStatusBar(agentDir);
 
   try {
     const fake = createFakePi();

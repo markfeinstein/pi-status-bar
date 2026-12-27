@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { getAgentPath } from "../paths.ts";
 import type {
   CreateQueueItemInput,
-  PowerlineQueueItem,
+  StatusBarQueueItem,
   QueueAliasMap,
   QueueContext,
   QueueIntent,
@@ -14,7 +14,7 @@ import type {
 } from "./types.ts";
 import { ACTIVE_QUEUE_STATUSES } from "./types.ts";
 
-const STORE_DIR = "powerline-footer";
+const STORE_DIR = "pi-status-bar";
 const INBOX_FILE = "inbox.jsonl";
 const ALIASES_FILE = "projects.json";
 const LOCK_RETRY_MS = 25;
@@ -57,7 +57,7 @@ function normalizeStatus(value: unknown): QueueStatus | null {
     : null;
 }
 
-function normalizeItem(value: unknown): PowerlineQueueItem | null {
+function normalizeItem(value: unknown): StatusBarQueueItem | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== "string" || !value.id.trim()) return null;
   if (typeof value.text !== "string" || !value.text.trim()) return null;
@@ -105,7 +105,7 @@ export function getQueueStorePaths(): { inboxPath: string; aliasesPath: string }
   };
 }
 
-export function createQueueItem(input: CreateQueueItemInput): PowerlineQueueItem {
+export function createQueueItem(input: CreateQueueItemInput): StatusBarQueueItem {
   const now = input.now ?? Date.now();
   const sourceSessionId = input.source.sessionId?.trim();
   return {
@@ -122,20 +122,20 @@ export function createQueueItem(input: CreateQueueItemInput): PowerlineQueueItem
   };
 }
 
-export class PowerlineQueueStore {
+export class StatusBarQueueStore {
   private readonly inboxPath: string;
   private readonly aliasesPath: string;
-  private displaySnapshot: { fingerprint: string; items: PowerlineQueueItem[] } | undefined;
+  private displaySnapshot: { fingerprint: string; items: StatusBarQueueItem[] } | undefined;
 
   constructor(inboxPath: string = getQueueStorePaths().inboxPath, aliasesPath: string = getQueueStorePaths().aliasesPath) {
     this.inboxPath = inboxPath;
     this.aliasesPath = aliasesPath;
   }
 
-  list(): PowerlineQueueItem[] {
+  list(): StatusBarQueueItem[] {
     if (!existsSync(this.inboxPath)) return [];
     const lines = readFileSync(this.inboxPath, "utf-8").split("\n");
-    const items: PowerlineQueueItem[] = [];
+    const items: StatusBarQueueItem[] = [];
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) continue;
@@ -149,7 +149,7 @@ export class PowerlineQueueStore {
     return items.sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  add(input: CreateQueueItemInput): PowerlineQueueItem {
+  add(input: CreateQueueItemInput): StatusBarQueueItem {
     const item = createQueueItem(input);
     return this.withStoreLock(() => {
       this.writeItems([...this.list(), item]);
@@ -157,16 +157,16 @@ export class PowerlineQueueStore {
     });
   }
 
-  get(idPrefix: string): PowerlineQueueItem | null {
+  get(idPrefix: string): StatusBarQueueItem | null {
     const normalized = idPrefix.trim();
     if (!normalized) return null;
     const matches = this.list().filter((item) => item.id === normalized || item.id.startsWith(normalized));
     return matches.length === 1 ? matches[0] : null;
   }
 
-  update(id: string, updates: Partial<Omit<PowerlineQueueItem, "id" | "createdAt">>): PowerlineQueueItem | null {
+  update(id: string, updates: Partial<Omit<StatusBarQueueItem, "id" | "createdAt">>): StatusBarQueueItem | null {
     return this.withStoreLock(() => {
-      let updated: PowerlineQueueItem | null = null;
+      let updated: StatusBarQueueItem | null = null;
       const next = this.list().map((item) => {
         if (item.id !== id) return item;
         updated = {
@@ -181,15 +181,15 @@ export class PowerlineQueueStore {
     });
   }
 
-  clear(id: string): PowerlineQueueItem | null {
+  clear(id: string): StatusBarQueueItem | null {
     return this.update(id, { status: "sent", error: undefined });
   }
 
-  activeItems(context: QueueContext): PowerlineQueueItem[] {
+  activeItems(context: QueueContext): StatusBarQueueItem[] {
     return this.list().filter((item) => isActiveForContext(item, context));
   }
 
-  queuedDeliveryItems(context: QueueContext, intent?: QueueIntent): PowerlineQueueItem[] {
+  queuedDeliveryItems(context: QueueContext, intent?: QueueIntent): StatusBarQueueItem[] {
     return this.activeItems(context).filter((item) => (
       item.status === "queued" && (intent ? item.intent === intent : true)
     ));
@@ -212,7 +212,7 @@ export class PowerlineQueueStore {
 
   // Only summaries use this snapshot; delivery and locked mutations keep fresh reads.
   // Cached items never escape through the public item-returning methods.
-  private displayItems(): readonly PowerlineQueueItem[] {
+  private displayItems(): readonly StatusBarQueueItem[] {
     try {
       const fingerprint = this.inboxFingerprint();
       if (fingerprint === undefined) {
@@ -286,7 +286,7 @@ export class PowerlineQueueStore {
         if (code !== "EEXIST") throw error;
 
         if (Date.now() - startedAt >= LOCK_TIMEOUT_MS) {
-          throw new Error("Timed out waiting for Powerline queue store lock");
+          throw new Error("Timed out waiting for Status Bar queue store lock");
         }
         sleepSync(LOCK_RETRY_MS);
       }
@@ -299,7 +299,7 @@ export class PowerlineQueueStore {
     }
   }
 
-  private writeItems(items: readonly PowerlineQueueItem[]): void {
+  private writeItems(items: readonly StatusBarQueueItem[]): void {
     this.displaySnapshot = undefined;
     mkdirSync(dirname(this.inboxPath), { recursive: true });
     const activeOrRecent = items
@@ -327,7 +327,7 @@ export function currentQueueContext(cwd: string, sessionId?: string): QueueConte
     : { cwd: normalizeCwd(cwd) };
 }
 
-export function isActiveForContext(item: PowerlineQueueItem, context: QueueContext): boolean {
+export function isActiveForContext(item: StatusBarQueueItem, context: QueueContext): boolean {
   if (!ACTIVE_QUEUE_STATUSES.has(item.status)) return false;
   const currentCwd = normalizeCwd(context.cwd);
   if (item.target.kind === "global") return true;
@@ -336,7 +336,7 @@ export function isActiveForContext(item: PowerlineQueueItem, context: QueueConte
   return item.source.cwd === currentCwd;
 }
 
-export function formatQueueDeliveryText(item: PowerlineQueueItem): string {
+export function formatQueueDeliveryText(item: StatusBarQueueItem): string {
   return item.text;
 }
 

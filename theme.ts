@@ -1,5 +1,5 @@
 /**
- * Theme system for powerline-footer
+ * Theme system for pi-status-bar
  * 
  * Colors are resolved in order:
  * 1. User overrides from theme.json (if exists)
@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { getAgentPath } from "./paths.ts";
 import type { ColorScheme, ColorValue, SemanticColor, ThemeLike } from "./types.ts";
 
-export interface PowerlineThemeConfig {
+export interface StatusBarThemeConfig {
   colors?: unknown;
   icons?: unknown;
 }
@@ -56,7 +56,7 @@ const RAINBOW_COLORS = [
 let userThemeCache: ColorScheme | null = null;
 let userThemeCacheTime = 0;
 let userThemeCacheKey = "";
-let themeConfigCache: PowerlineThemeConfig | null = null;
+let themeConfigCache: StatusBarThemeConfig | null = null;
 let themeConfigCacheTime = 0;
 let themeConfigCacheKey = "";
 const CACHE_TTL = 5000; // 5 seconds
@@ -97,6 +97,7 @@ function sanitizeUserThemeOverrides(value: unknown): ColorScheme {
 function getThemePaths(): string[] {
   const extDir = dirname(fileURLToPath(import.meta.url));
   return Array.from(new Set([
+    getAgentPath("extensions", "pi-status-bar", "theme.json"),
     getAgentPath("extensions", "powerline-footer", "theme.json"),
     join(extDir, "theme.json"),
   ]));
@@ -105,7 +106,7 @@ function getThemePaths(): string[] {
 /**
  * Load user theme config from theme.json.
  */
-export function loadThemeConfig(): PowerlineThemeConfig {
+export function loadThemeConfig(): StatusBarThemeConfig {
   const now = Date.now();
   const themePaths = getThemePaths();
   const cacheKey = themePaths.join("\0");
@@ -126,7 +127,7 @@ export function loadThemeConfig(): PowerlineThemeConfig {
     } catch (error) {
       // Theme overrides are optional. If the file is unreadable or malformed,
       // keep rendering with built-in defaults instead of breaking the footer.
-      console.debug(`[powerline-theme] Failed to load ${themePath}:`, error);
+      console.debug(`[status-bar-theme] Failed to load ${themePath}:`, error);
     }
   }
 
@@ -207,7 +208,7 @@ export function applyColor(
       if (warnedInvalidThemeColors.size > 200) {
         warnedInvalidThemeColors.clear();
       }
-      console.debug(`[powerline-theme] Invalid theme color "${key}"; falling back to "text".`, error);
+      console.debug(`[status-bar-theme] Invalid theme color "${key}"; falling back to "text".`, error);
     }
     return theme.fg("text", text);
   }

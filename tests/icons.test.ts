@@ -15,7 +15,7 @@ test("hasNerdFonts uses TERM only when TERM_PROGRAM is unset and preserves overr
   try {
     setNerdFontsPreference(null);
     delete process.env.TERM_PROGRAM;
-    delete process.env.POWERLINE_NERD_FONTS;
+    delete process.env.PI_STATUS_BAR_NERD_FONTS;
     delete process.env.GHOSTTY_RESOURCES_DIR;
 
     process.env.TERM = "xterm-kitty";
@@ -39,28 +39,28 @@ test("hasNerdFonts uses TERM only when TERM_PROGRAM is unset and preserves overr
     assert.equal(hasNerdFonts(), true, "Kaku TERM_PROGRAM should be detected");
 
     process.env.TERM_PROGRAM = "vscode";
-    process.env.POWERLINE_NERD_FONTS = "1";
+    process.env.PI_STATUS_BAR_NERD_FONTS = "1";
     assert.equal(hasNerdFonts(), true, "explicit enable overrides the terminal heuristic");
 
-    delete process.env.POWERLINE_NERD_FONTS;
+    delete process.env.PI_STATUS_BAR_NERD_FONTS;
     process.env.GHOSTTY_RESOURCES_DIR = "/ghostty";
     assert.equal(hasNerdFonts(), true, "Ghostty marker overrides the terminal heuristic");
 
-    process.env.POWERLINE_NERD_FONTS = "0";
+    process.env.PI_STATUS_BAR_NERD_FONTS = "0";
     assert.equal(hasNerdFonts(), false, "explicit disable overrides Ghostty");
   } finally {
     setNerdFontsPreference(null);
-    for (const key of ["TERM", "TERM_PROGRAM", "POWERLINE_NERD_FONTS", "GHOSTTY_RESOURCES_DIR"]) {
+    for (const key of ["TERM", "TERM_PROGRAM", "PI_STATUS_BAR_NERD_FONTS", "GHOSTTY_RESOURCES_DIR"]) {
       if (key in saved) process.env[key] = saved[key];
       else delete process.env[key];
     }
   }
 });
 
-test("powerline nerdFonts setting overrides terminal heuristics but not the environment", () => {
+test("statusBar nerdFonts setting overrides terminal heuristics but not the environment", () => {
   const saved = { ...process.env };
   try {
-    delete process.env.POWERLINE_NERD_FONTS;
+    delete process.env.PI_STATUS_BAR_NERD_FONTS;
     delete process.env.GHOSTTY_RESOURCES_DIR;
     process.env.TERM_PROGRAM = "vscode";
     process.env.TERM = "xterm-256color";
@@ -71,15 +71,15 @@ test("powerline nerdFonts setting overrides terminal heuristics but not the envi
     setNerdFontsPreference(false);
     assert.equal(hasNerdFonts(), false);
 
-    process.env.POWERLINE_NERD_FONTS = "1";
+    process.env.PI_STATUS_BAR_NERD_FONTS = "1";
     assert.equal(hasNerdFonts(), true);
 
-    process.env.POWERLINE_NERD_FONTS = "0";
+    process.env.PI_STATUS_BAR_NERD_FONTS = "0";
     setNerdFontsPreference(true);
     assert.equal(hasNerdFonts(), false);
   } finally {
     setNerdFontsPreference(null);
-    for (const key of ["TERM", "TERM_PROGRAM", "POWERLINE_NERD_FONTS", "GHOSTTY_RESOURCES_DIR"]) {
+    for (const key of ["TERM", "TERM_PROGRAM", "PI_STATUS_BAR_NERD_FONTS", "GHOSTTY_RESOURCES_DIR"]) {
       if (key in saved) process.env[key] = saved[key];
       else delete process.env[key];
     }

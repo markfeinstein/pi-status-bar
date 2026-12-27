@@ -74,7 +74,7 @@ function ensureEditorModuleLinks(): { cleanup: () => void } {
 }
 
 test("project history is stored newest-first and global zsh history parses histfile format", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-history-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-history-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
 
@@ -94,7 +94,7 @@ test("project history is stored newest-first and global zsh history parses histf
 });
 
 test("global history caches an unreadable file until its fingerprint changes", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-unreadable-history-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-unreadable-history-"));
   const historyPath = join(cwd, ".zsh_history");
   const originalHistfile = process.env.HISTFILE;
   const originalDebug = console.debug;
@@ -139,11 +139,11 @@ test("matchHistoryEntries returns newest entries when the prefix is empty", () =
 test("theme.json can override icons without touching colors", () => {
   const themePath = join(process.cwd(), "theme.json");
   const originalTheme = existsSync(themePath) ? readFileSync(themePath, "utf8") : null;
-  const originalNerdFonts = process.env.POWERLINE_NERD_FONTS;
+  const originalNerdFonts = process.env.PI_STATUS_BAR_NERD_FONTS;
 
   try {
     writeFileSync(themePath, JSON.stringify({ icons: { auto: "↯", warning: "" } }, null, 2) + "\n");
-    process.env.POWERLINE_NERD_FONTS = "0";
+    process.env.PI_STATUS_BAR_NERD_FONTS = "0";
 
     const icons = getIcons();
     assert.equal(icons.auto, "↯");
@@ -157,19 +157,19 @@ test("theme.json can override icons without touching colors", () => {
     }
 
     if (originalNerdFonts === undefined) {
-      delete process.env.POWERLINE_NERD_FONTS;
+      delete process.env.PI_STATUS_BAR_NERD_FONTS;
     } else {
-      process.env.POWERLINE_NERD_FONTS = originalNerdFonts;
+      process.env.PI_STATUS_BAR_NERD_FONTS = originalNerdFonts;
     }
   }
 });
 
 test("theme.json loads from the documented agent extension path", () => {
   const originalAgentDir = process.env.PI_CODING_AGENT_DIR;
-  const agentDir = mkdtempSync(join(tmpdir(), "powerline-theme-"));
+  const agentDir = mkdtempSync(join(tmpdir(), "status-bar-theme-"));
 
   try {
-    const themeDir = join(agentDir, "extensions", "powerline-footer");
+    const themeDir = join(agentDir, "extensions", "pi-status-bar");
     mkdirSync(themeDir, { recursive: true });
     writeFileSync(join(themeDir, "theme.json"), JSON.stringify({ colors: { model: "#ff5500", path: "#ff5500" } }));
     process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -231,7 +231,7 @@ test("transcript store keeps the active command even when it alone exceeds limit
 });
 
 test("ghost suggestion prefers project history over global history", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-ghost-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-ghost-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, ": 1711111111:0;git switch\n");
@@ -251,7 +251,7 @@ test("ghost suggestion prefers project history over global history", async () =>
 });
 
 test("ghost suggestion shows newest project history on an empty prompt", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-empty-project-ghost-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-empty-project-ghost-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, ": 1711111111:0;git pull\n");
@@ -271,7 +271,7 @@ test("ghost suggestion shows newest project history on an empty prompt", async (
 });
 
 test("ghost suggestion stays empty on an empty prompt when only global history exists", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-empty-global-ghost-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-empty-global-ghost-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, [
@@ -291,7 +291,7 @@ test("ghost suggestion stays empty on an empty prompt when only global history e
 });
 
 test("ghost suggestion stays empty when the prompt is empty and no history exists", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-empty-no-history-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-empty-no-history-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, "");
@@ -308,7 +308,7 @@ test("ghost suggestion stays empty when the prompt is empty and no history exist
 });
 
 test("ghost suggestion can extend the current token from deterministic path completions", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-inline-ghost-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-inline-ghost-"));
   mkdirSync(join(cwd, "dev"), { recursive: true });
   mkdirSync(join(cwd, "My Folder"), { recursive: true });
 
@@ -333,7 +333,7 @@ test("ghost suggestion can extend the current token from deterministic path comp
 });
 
 test("ghost suggestion does not invoke shell-native completion hooks", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-no-native-ghost-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-no-native-ghost-"));
   mkdirSync(join(cwd, "dev"), { recursive: true });
 
   const engine = new BashCompletionEngine();
@@ -353,7 +353,7 @@ test("ghost suggestion does not invoke shell-native completion hooks", async () 
 });
 
 test("command-position ghost prefers the newest successful project-history command", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-command-project-history-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-command-project-history-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, "");
@@ -372,7 +372,7 @@ test("command-position ghost prefers the newest successful project-history comma
 });
 
 test("command-position ghost uses guarded global git history when project history is absent", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-command-global-history-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-command-global-history-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, ": 1711111111:0;git stash\n");
@@ -398,7 +398,7 @@ test("command-position ghost uses guarded global git history when project histor
 });
 
 test("command-position ghost falls back to git status when git is likely but history is absent", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-command-git-default-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-command-git-default-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, "");
@@ -416,7 +416,7 @@ test("command-position ghost falls back to git status when git is likely but his
 });
 
 test("command-position ghost falls back to cd dot-dot for the cd stem", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-command-cd-default-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-command-cd-default-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, "");
@@ -434,7 +434,7 @@ test("command-position ghost falls back to cd dot-dot for the cd stem", async ()
 });
 
 test("command-position ghost stays empty when there is no supported history-backed stem", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-command-empty-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-command-empty-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, "");
@@ -451,7 +451,7 @@ test("command-position ghost stays empty when there is no supported history-back
 });
 
 test("ghost suggestion ignores invalid raw global history and keeps a deterministic git candidate", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-global-history-ghost-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-global-history-ghost-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, ": 1711111111:0;git statis\n");
@@ -469,7 +469,7 @@ test("ghost suggestion ignores invalid raw global history and keeps a determinis
 });
 
 test("global history boosts already-valid deterministic git candidates", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-global-history-tiebreak-ghost-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-global-history-tiebreak-ghost-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, ": 1711111111:0;git stash\n");
@@ -487,7 +487,7 @@ test("global history boosts already-valid deterministic git candidates", async (
 });
 
 test("deterministic path completion keeps directory suffixes for escaped paths", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-path-escaped-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-path-escaped-"));
   const histfile = join(cwd, ".zsh_history");
   process.env.HISTFILE = histfile;
   writeFileSync(histfile, "");
@@ -506,7 +506,7 @@ test("deterministic path completion keeps directory suffixes for escaped paths",
 });
 
 test("deterministic path completion handles bash argument position", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-bash-path-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-bash-path-"));
   mkdirSync(join(cwd, "devdir"), { recursive: true });
 
   const engine = new BashCompletionEngine();
@@ -528,7 +528,7 @@ test("managed shell session preserves cwd changes across commands", async (t) =>
     return;
   }
 
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-shell-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-shell-"));
   const childDir = join(cwd, "child");
   mkdirSync(childDir, { recursive: true });
   const store = new BashTranscriptStore({ transcriptMaxLines: 100, transcriptMaxBytes: 64 * 1024 });
@@ -566,7 +566,7 @@ test("managed shell session recovers cleanly after interrupt", async (t) => {
     return;
   }
 
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-shell-interrupt-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-shell-interrupt-"));
   const store = new BashTranscriptStore({ transcriptMaxLines: 100, transcriptMaxBytes: 64 * 1024 });
   const session = new ManagedShellSession(shellPath, cwd, store, () => {}, () => {});
 

@@ -32,7 +32,7 @@ const projectHistoryCache = new Map<string, CachedHistory<PersistedHistoryEntry[
 const globalHistoryCache = new Map<string, CachedHistory<string[]>>();
 
 function getHistoryDir(): string {
-  return getAgentPath("powerline-footer", "bash-history");
+  return getAgentPath("pi-status-bar", "bash-history");
 }
 
 function projectKey(cwd: string): string {
@@ -89,7 +89,7 @@ export function readProjectHistory(cwd: string): PersistedHistoryEntry[] {
   } catch (error) {
     // Project history is a best-effort cache. If it is unreadable or malformed,
     // bash mode should keep working instead of failing command entry entirely.
-    console.debug(`[powerline-footer] Failed to read bash project history from ${filePath}:`, error);
+    console.debug(`[pi-status-bar] Failed to read bash project history from ${filePath}:`, error);
     return [];
   }
 }
@@ -121,7 +121,7 @@ export function appendProjectHistory(cwd: string, command: string, entryCwd: str
     });
   } catch (error) {
     // History persistence should never block a successful shell command from completing.
-    console.debug(`[powerline-footer] Failed to persist bash project history to ${filePath}:`, error);
+    console.debug(`[pi-status-bar] Failed to persist bash project history to ${filePath}:`, error);
   }
 }
 
@@ -180,7 +180,7 @@ export function readGlobalShellHistory(shellPath: string): string[] {
   } catch (error) {
     if (stat) {
       globalHistoryCache.set(cacheKey, { ...stat, entries: [] });
-      console.debug(`[powerline-footer] Failed to read global shell history for ${shellName}:`, error);
+      console.debug(`[pi-status-bar] Failed to read global shell history for ${shellName}:`, error);
     }
     return [];
   }

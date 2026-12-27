@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NERD_ICONS } from "../icons.ts";
-import { mergeSegmentOptions, mergeSegmentsWithCustomItems, parsePowerlineConfig } from "../powerline-config.ts";
+import { mergeSegmentOptions, mergeSegmentsWithCustomItems, parseStatusBarConfig } from "../status-bar-config.ts";
 import { PRESETS, getPreset } from "../presets.ts";
 import type { StatusLinePreset } from "../types.ts";
 
 const presetNames = Object.keys(PRESETS) as StatusLinePreset[];
 
 test("a fresh install uses the fork's status bar layout and palette", () => {
-  const config = parsePowerlineConfig(undefined, presetNames);
-  assert.deepEqual(parsePowerlineConfig({}, presetNames), config);
-  assert.deepEqual(parsePowerlineConfig("default", presetNames), config);
-  assert.deepEqual(parsePowerlineConfig({ preset: "default" }, presetNames), config);
+  const config = parseStatusBarConfig(undefined, presetNames);
+  assert.deepEqual(parseStatusBarConfig({}, presetNames), config);
+  assert.deepEqual(parseStatusBarConfig("default", presetNames), config);
+  assert.deepEqual(parseStatusBarConfig({ preset: "default" }, presetNames), config);
 
   const preset = getPreset(config.preset);
   assert.deepEqual(mergeSegmentsWithCustomItems(preset, config.customItems, { layout: config.layout }), {
@@ -55,7 +55,7 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
 });
 
 test("explicit settings and alternative presets can replace the default look", () => {
-  const config = parsePowerlineConfig({
+  const config = parseStatusBarConfig({
     placement: "above",
     pills: false,
     bold: false,
@@ -82,7 +82,7 @@ test("explicit settings and alternative presets can replace the default look", (
   assert.equal(options.git?.statusTtlMs, 0);
   assert.equal(options.context?.format, "percent");
 
-  const ascii = parsePowerlineConfig("ascii", presetNames);
+  const ascii = parseStatusBarConfig("ascii", presetNames);
   assert.equal(ascii.preset, "ascii");
   assert.equal(ascii.pills, false);
   assert.equal(ascii.nerdFonts, false);

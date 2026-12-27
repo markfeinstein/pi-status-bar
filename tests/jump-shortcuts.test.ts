@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { CURSOR_MARKER } from "@earendil-works/pi-tui";
 import { ansi, getFgAnsiCode } from "../colors.ts";
 import { isSupportedSuperShortcut, matchesConfiguredShortcut, shortcutConflictKey } from "../shortcuts.ts";
-import { parseBashModeSettings, renderFastPowerlineEditor, resolveShortcutConfig } from "../index.ts";
+import { parseBashModeSettings, renderFastStatusBarEditor, resolveShortcutConfig } from "../index.ts";
 
 test("surviving editor shortcuts resolve without app-owned chat scrolling", () => {
   const resolved = resolveShortcutConfig({});
@@ -28,7 +28,7 @@ test("super shortcut matching and conflict normalization remain supported", () =
 
 test("editor boundary shortcuts remain configurable", () => {
   const resolved = resolveShortcutConfig({
-    powerlineShortcuts: {
+    statusBarShortcuts: {
       editorStart: "ctrl+shift+u",
       editorEnd: "ctrl+shift+d",
     },
@@ -39,26 +39,26 @@ test("editor boundary shortcuts remain configurable", () => {
 });
 
 test("reply shortcut is opt-in and configurable", () => {
-  assert.equal(resolveShortcutConfig({ powerlineShortcuts: { reply: null } }).reply, null);
-  assert.equal(resolveShortcutConfig({ powerlineShortcuts: { reply: "ctrl+shift+r" } }).reply, "ctrl+shift+r");
+  assert.equal(resolveShortcutConfig({ statusBarShortcuts: { reply: null } }).reply, null);
+  assert.equal(resolveShortcutConfig({ statusBarShortcuts: { reply: "ctrl+shift+r" } }).reply, "ctrl+shift+r");
 });
 
 test("conflicting reply shortcut disables reply instead of borrowing another action", () => {
-  const reserved = resolveShortcutConfig({ powerlineShortcuts: { reply: "ctrl+r" } });
+  const reserved = resolveShortcutConfig({ statusBarShortcuts: { reply: "ctrl+r" } });
   assert.equal(reserved.reply, null);
   assert.equal(reserved.editorStart, "super+shift+up");
   assert.equal(reserved.editorEnd, "super+shift+down");
 
-  const duplicate = resolveShortcutConfig({ powerlineShortcuts: { reply: "ctrl+alt+h" } });
+  const duplicate = resolveShortcutConfig({ statusBarShortcuts: { reply: "ctrl+alt+h" } });
   assert.equal(duplicate.reply, null);
   assert.equal(duplicate.stashHistory, "ctrl+alt+h");
 
-  const editorStartDefault = resolveShortcutConfig({ powerlineShortcuts: { reply: "super+shift+up" } });
+  const editorStartDefault = resolveShortcutConfig({ statusBarShortcuts: { reply: "super+shift+up" } });
   assert.equal(editorStartDefault.reply, null);
   assert.equal(editorStartDefault.editorStart, "super+shift+up");
   assert.equal(editorStartDefault.editorEnd, "super+shift+down");
 
-  const editorEndDefault = resolveShortcutConfig({ powerlineShortcuts: { reply: "super+shift+down" } });
+  const editorEndDefault = resolveShortcutConfig({ statusBarShortcuts: { reply: "super+shift+down" } });
   assert.equal(editorEndDefault.reply, null);
   assert.equal(editorEndDefault.editorStart, "super+shift+up");
   assert.equal(editorEndDefault.editorEnd, "super+shift+down");
@@ -85,12 +85,12 @@ test("fast editor render defers when pi embedded a status in the editor border",
   Reflect.set(editor, "workingStatusIndicator", {});
 
   assert.equal(
-    renderFastPowerlineEditor(editor, 80, { bashModeActive: false, completionsEnabled: false }),
+    renderFastStatusBarEditor(editor, 80, { bashModeActive: false, completionsEnabled: false }),
     null,
   );
 });
 
-test("fast editor render keeps Powerline chrome for large drafts", () => {
+test("fast editor render keeps Status Bar chrome for large drafts", () => {
   const editor: Record<string, any> = {
     focused: true,
     isShowingAutocomplete: () => false,
@@ -106,7 +106,7 @@ test("fast editor render keeps Powerline chrome for large drafts", () => {
     cursorCol: 5000,
   });
 
-  const rendered = renderFastPowerlineEditor(editor, 80, {
+  const rendered = renderFastStatusBarEditor(editor, 80, {
     bashModeActive: false,
     completionsEnabled: false,
   });
@@ -119,7 +119,7 @@ test("fast editor render keeps Powerline chrome for large drafts", () => {
   assert.ok(rendered.some((line) => line.includes(">")));
 
   editor.borderColor = (text: string) => `\x1b[34m${text}\x1b[0m`;
-  const recolored = renderFastPowerlineEditor(editor, 80, {
+  const recolored = renderFastStatusBarEditor(editor, 80, {
     bashModeActive: false,
     completionsEnabled: false,
   });
@@ -127,7 +127,7 @@ test("fast editor render keeps Powerline chrome for large drafts", () => {
   assert.ok(recolored?.at(-1)?.startsWith(" \x1b[34m"));
 
   delete editor.borderColor;
-  const fallback = renderFastPowerlineEditor(editor, 80, {
+  const fallback = renderFastStatusBarEditor(editor, 80, {
     bashModeActive: false,
     completionsEnabled: false,
   });
@@ -143,13 +143,13 @@ test("fast editor render falls back for short drafts and enabled completions", (
   };
   Reflect.set(editor, "state", { lines: ["short"], cursorLine: 0, cursorCol: 5 });
 
-  assert.equal(renderFastPowerlineEditor(editor, 80, {
+  assert.equal(renderFastStatusBarEditor(editor, 80, {
     bashModeActive: false,
     completionsEnabled: false,
   }), null);
 
   Reflect.set(editor, "state", { lines: ["x".repeat(5000)], cursorLine: 0, cursorCol: 5000 });
-  assert.equal(renderFastPowerlineEditor(editor, 80, {
+  assert.equal(renderFastStatusBarEditor(editor, 80, {
     bashModeActive: false,
     completionsEnabled: true,
   }), null);
@@ -163,7 +163,7 @@ test("fast editor render falls back for wide characters", () => {
   };
   Reflect.set(editor, "state", { lines: ["漢".repeat(1300)], cursorLine: 0, cursorCol: 1291 });
 
-  assert.equal(renderFastPowerlineEditor(editor, 80, {
+  assert.equal(renderFastStatusBarEditor(editor, 80, {
     bashModeActive: false,
     completionsEnabled: false,
   }), null);
@@ -178,7 +178,7 @@ test("fast editor render updates the editor navigation width", () => {
   };
   Reflect.set(editor, "state", { lines: ["x".repeat(5000)], cursorLine: 0, cursorCol: 5000 });
 
-  assert.ok(renderFastPowerlineEditor(editor, 80, {
+  assert.ok(renderFastStatusBarEditor(editor, 80, {
     bashModeActive: false,
     completionsEnabled: false,
   }));

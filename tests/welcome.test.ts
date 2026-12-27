@@ -36,7 +36,7 @@ test("extension commands are not presented as loaded extensions", () => {
 });
 
 async function withTemporaryHome(run: (home: string) => void | Promise<void>): Promise<void> {
-  const home = mkdtempSync(join(tmpdir(), "powerline-welcome-home-"));
+  const home = mkdtempSync(join(tmpdir(), "status-bar-welcome-home-"));
   const originalHome = process.env.HOME;
   const originalAgentDir = process.env.PI_CODING_AGENT_DIR;
 
@@ -112,7 +112,7 @@ test("getRecentSessions falls back to encoded directory when header cwd is unusa
 
 test("welcome context discovery respects PI_CODING_AGENT_DIR", async () => {
   await withTemporaryHome((home) => {
-    const root = mkdtempSync(join(tmpdir(), "powerline-welcome-agent-dir-"));
+    const root = mkdtempSync(join(tmpdir(), "status-bar-welcome-agent-dir-"));
     const project = join(root, "project");
     const agentDir = join(root, "agent-dir");
     const originalCwd = process.cwd();
@@ -140,7 +140,7 @@ test("welcome context discovery respects PI_CODING_AGENT_DIR", async () => {
 
 test("getRecentSessions reads custom agent sessions and existing legacy sessions", async () => {
   await withTemporaryHome(async (home) => {
-    const root = mkdtempSync(join(tmpdir(), "powerline-welcome-sessions-"));
+    const root = mkdtempSync(join(tmpdir(), "status-bar-welcome-sessions-"));
     const agentDir = join(root, "agent-dir");
 
     try {
@@ -235,7 +235,7 @@ async function welcomeHarness(t: test.TestContext, home: string, quietStartup: b
   const agentDir = join(home, ".pi", "agent");
   mkdirSync(agentDir, { recursive: true });
   writeFileSync(join(agentDir, "settings.json"), JSON.stringify({
-    quietStartup, powerline: { welcome: true }, bashMode: { completions: false },
+    quietStartup, statusBar: { welcome: true }, bashMode: { completions: false },
   }));
   const { default: extension } = await import("../index.ts");
   const { KeybindingsManager } = await import(new URL("../node_modules/@earendil-works/pi-coding-agent/dist/core/keybindings.js", import.meta.url).href);

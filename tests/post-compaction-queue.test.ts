@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setImmediate } from "node:timers/promises";
-import { PowerlineQueueStore } from "../queue/store.ts";
+import { StatusBarQueueStore } from "../queue/store.ts";
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 
@@ -19,11 +19,11 @@ const deferred = () => {
 };
 
 async function readinessHarness(t) {
-  const root = mkdtempSync(join(tmpdir(), "powerline-readiness-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-readiness-"));
   const previous = process.env.PI_CODING_AGENT_DIR;
   process.env.PI_CODING_AGENT_DIR = root;
-  writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false } }));
-  const { default: powerline } = await import("../index.ts");
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: { welcome: false } }));
+  const { default: statusBar } = await import("../index.ts");
   const handlers = new Map();
   const sends: string[] = [];
   let idle = false;
@@ -33,7 +33,7 @@ async function readinessHarness(t) {
     ui: { notify() {}, setWorkingMessage() {}, setWidget() {}, setHeader() {} },
   };
   const emit = async (name, event = {}) => { await handlers.get(name)?.(event, ctx); };
-  powerline({
+  statusBar({
     on: (name, handler) => handlers.set(name, handler), registerCommand() {},
     sendUserMessage(text, options) {
       assert.equal(idle, true, "never send while busy");
@@ -44,7 +44,7 @@ async function readinessHarness(t) {
     },
   });
   await emit("session_start", { reason: "new" });
-  const store = new PowerlineQueueStore();
+  const store = new StatusBarQueueStore();
   const item = store.add({ text: "after retry", intent: "post-compact", source: { cwd: root, sessionId: "readiness" }, target: { kind: "current-session" } });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.after(async () => {
@@ -120,11 +120,11 @@ test("new compaction cancellation and session replacement retire pending readine
 test("reload -> editor /compact -> captured prompt starts after delayed manual completion without agent_settled", { skip: !sdkPath, timeout: 10000 }, async (t) => {
   const sdk = await import(pathToFileURL(sdkPath!).href);
   const { KeybindingsManager } = await import("../node_modules/@earendil-works/pi-coding-agent/dist/core/keybindings.js");
-  const root = mkdtempSync(join(tmpdir(), "powerline-compaction-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-compaction-"));
   const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
   process.env.PI_CODING_AGENT_DIR = root;
-  writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false }, compaction: { enabled: false, keepRecentTokens: 1 } }));
-  const { default: powerline } = await import("../index.ts");
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: { welcome: false }, compaction: { enabled: false, keepRecentTokens: 1 } }));
+  const { default: statusBar } = await import("../index.ts");
   const before = deferred();
   const summarize = deferred();
   const dispatched = deferred();
@@ -137,7 +137,7 @@ test("reload -> editor /compact -> captured prompt starts after delayed manual c
   const loader = new sdk.DefaultResourceLoader({
     cwd: root, agentDir: root, settingsManager,
     noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
-    extensionFactories: [powerline, (pi) => {
+    extensionFactories: [statusBar, (pi) => {
       pi.on("session_before_compact", async (event) => {
         before.resolve();
         await summarize.promise;
@@ -178,7 +178,7 @@ test("reload -> editor /compact -> captured prompt starts after delayed manual c
     }, { get: (target, key) => key in target ? target[key] : () => {} });
     await session.bindExtensions({ uiContext: ui, onError: (error) => { throw new Error(JSON.stringify(error)); } });
     await session.reload();
-    assert.ok(editor, "reload installs the real Powerline editor");
+    assert.ok(editor, "reload installs the real Status Bar editor");
     session.subscribe((event) => { if (event.type === "compaction_end") completed.resolve(); });
     t.mock.timers.enable({ apis: ["setTimeout"] });
     editor.setText("/compact");
@@ -186,7 +186,7 @@ test("reload -> editor /compact -> captured prompt starts after delayed manual c
     await before.promise;
     editor.setText("run after manual compaction");
     editor.handleInput("\r");
-    const store = new PowerlineQueueStore(join(root, "powerline-footer", "inbox.jsonl"), join(root, "powerline-footer", "projects.json"));
+    const store = new StatusBarQueueStore(join(root, "pi-status-bar", "inbox.jsonl"), join(root, "pi-status-bar", "projects.json"));
     const context = { cwd: root, sessionId: manager.getSessionId() };
     assert.equal(store.queuedDeliveryItems(context, "post-compact").length, 1);
     summarize.resolve();

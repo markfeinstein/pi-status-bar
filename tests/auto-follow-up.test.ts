@@ -7,12 +7,12 @@ import { join } from "node:path";
 type InputEvent = { type: "input"; text: string; source: string; streamingBehavior?: "steer" | "followUp" };
 
 async function harness(t: test.TestContext, jevAnswer: () => Response) {
-  const root = mkdtempSync(join(tmpdir(), "powerline-auto-follow-up-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-auto-follow-up-"));
   const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
   const previousKey = process.env.TYPESAFE_API_KEY;
   process.env.PI_CODING_AGENT_DIR = root;
   process.env.TYPESAFE_API_KEY = "test-key";
-  writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false, autoFollowUp: true } }));
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: { welcome: false, autoFollowUp: true } }));
   const requests: { state: Record<string, string> }[] = [];
   t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
     requests.push(JSON.parse(String(init.body)));

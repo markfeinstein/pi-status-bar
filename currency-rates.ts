@@ -20,7 +20,7 @@ const CURRENCY_SYMBOLS: Record<CostCurrencyCode, string> = {
 
 const RATE_TTL_MS = 24 * 60 * 60 * 1000;
 const RATE_URL = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json";
-const RATE_CACHE_PATH = getAgentPath("powerline-footer", "currency-rates.json");
+const RATE_CACHE_PATH = getAgentPath("pi-status-bar", "currency-rates.json");
 
 type RateTable = Partial<Record<CostCurrencyCode, number>>;
 

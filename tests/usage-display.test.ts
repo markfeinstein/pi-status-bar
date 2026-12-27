@@ -1,20 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderSegment } from "../segments.ts";
-import { mergeSegmentOptions, parsePowerlineConfig } from "../powerline-config.ts";
+import { mergeSegmentOptions, parseStatusBarConfig } from "../status-bar-config.ts";
 import { SEP_DOT } from "../icons.ts";
 import type { SegmentContext, StatusLineSegmentOptions } from "../types.ts";
 
 const PRESET_NAMES = ["default", "compact"];
 
-const originalNerdFonts = process.env.POWERLINE_NERD_FONTS;
-process.env.POWERLINE_NERD_FONTS = "0";
+const originalNerdFonts = process.env.PI_STATUS_BAR_NERD_FONTS;
+process.env.PI_STATUS_BAR_NERD_FONTS = "0";
 
 test.after(() => {
   if (originalNerdFonts === undefined) {
-    delete process.env.POWERLINE_NERD_FONTS;
+    delete process.env.PI_STATUS_BAR_NERD_FONTS;
   } else {
-    process.env.POWERLINE_NERD_FONTS = originalNerdFonts;
+    process.env.PI_STATUS_BAR_NERD_FONTS = originalNerdFonts;
   }
 });
 
@@ -206,9 +206,9 @@ test("cache_read percent and both formats handle zero input without NaN", () => 
   assert.deepEqual(renderSegment("cache_read", hidden), { content: "", visible: false });
 });
 
-test("parsePowerlineConfig accepts the request cache_read format", () => {
-  const request = parsePowerlineConfig({ cache_read: { format: "request" } }, PRESET_NAMES);
-  const sessionRequest = parsePowerlineConfig({ cache_read: { format: "session-request" } }, PRESET_NAMES);
+test("parseStatusBarConfig accepts the request cache_read format", () => {
+  const request = parseStatusBarConfig({ cache_read: { format: "request" } }, PRESET_NAMES);
+  const sessionRequest = parseStatusBarConfig({ cache_read: { format: "session-request" } }, PRESET_NAMES);
 
   assert.equal(request.segmentOptions.cache_read?.format, "request");
   assert.equal(sessionRequest.segmentOptions.cache_read?.format, "session-request");
@@ -348,8 +348,8 @@ test("queue segment highlights compaction-held prompts", () => {
 
 // ── config parsing / merging ────────────────────────────────────────────────
 
-test("parsePowerlineConfig accepts context and cache_read formats", () => {
-  const config = parsePowerlineConfig({
+test("parseStatusBarConfig accepts context and cache_read formats", () => {
+  const config = parseStatusBarConfig({
     context: { format: "tokens" },
     cache_read: { format: "both" },
   }, PRESET_NAMES);
@@ -358,8 +358,8 @@ test("parsePowerlineConfig accepts context and cache_read formats", () => {
   assert.equal(config.segmentOptions.cache_read?.format, "both");
 });
 
-test("parsePowerlineConfig ignores invalid format values", () => {
-  const config = parsePowerlineConfig({
+test("parseStatusBarConfig ignores invalid format values", () => {
+  const config = parseStatusBarConfig({
     context: { format: "bogus" },
     cache_read: { format: 42 },
   }, PRESET_NAMES);
@@ -368,8 +368,8 @@ test("parsePowerlineConfig ignores invalid format values", () => {
   assert.equal(config.segmentOptions.cache_read?.format, undefined);
 });
 
-test("parsePowerlineConfig defaults to upstream rendering when options are absent", () => {
-  const config = parsePowerlineConfig({}, PRESET_NAMES);
+test("parseStatusBarConfig defaults to upstream rendering when options are absent", () => {
+  const config = parseStatusBarConfig({}, PRESET_NAMES);
   assert.equal(config.segmentOptions.context, undefined);
   assert.equal(config.segmentOptions.cache_read, undefined);
 });

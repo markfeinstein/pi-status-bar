@@ -7,13 +7,13 @@ import {
   TERMINAL_FOREGROUND,
 } from "./pills.ts";
 import { BUILTIN_STATUS_LINE_SEGMENT_IDS } from "./types.ts";
-import type { ColorValue, CustomItemPosition, CustomStatusItem, PowerlinePlacement, PresetDef, StatusLineLayout, StatusLinePreset, StatusLineSegmentId, StatusLineSegmentOptions, StatusLineSeparatorStyle } from "./types.ts";
+import type { ColorValue, CustomItemPosition, CustomStatusItem, StatusBarPlacement, PresetDef, StatusLineLayout, StatusLinePreset, StatusLineSegmentId, StatusLineSegmentOptions, StatusLineSeparatorStyle } from "./types.ts";
 
 export type CompactPromptMode = "queue" | "native";
 export type SecondaryOverflow = "drop" | "wrap";
-export type WorkingIndicatorPlacement = "editor-border" | "above-powerline";
+export type WorkingIndicatorPlacement = "editor-border" | "above-status-bar";
 
-export interface PowerlineConfig {
+export interface StatusBarConfig {
   preset: StatusLinePreset;
   customItems: CustomStatusItem[];
   disabledSegments: StatusLineSegmentId[];
@@ -22,7 +22,7 @@ export interface PowerlineConfig {
   invalidLayoutSegments: string[];
   separator: StatusLineSeparatorStyle | null;
   segmentOptions: StatusLineSegmentOptions;
-  placement: PowerlinePlacement;
+  placement: StatusBarPlacement;
   invalidPlacement: string | null;
   padding: number;
   pills: boolean;
@@ -59,9 +59,9 @@ function normalizePreset(value: unknown, presets: readonly StatusLinePreset[]): 
   return (presets as readonly string[]).includes(normalized) ? (normalized as StatusLinePreset) : null;
 }
 
-const DEFAULT_PLACEMENT: PowerlinePlacement = "below";
+const DEFAULT_PLACEMENT: StatusBarPlacement = "below";
 
-function normalizePlacement(value: unknown): { placement: PowerlinePlacement; invalidPlacement: string | null } {
+function normalizePlacement(value: unknown): { placement: StatusBarPlacement; invalidPlacement: string | null } {
   if (value === undefined) return { placement: DEFAULT_PLACEMENT, invalidPlacement: null };
 
   const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -93,7 +93,7 @@ function normalizeWorkingIndicatorPlacement(value: unknown): { workingIndicatorP
   if (value === undefined) return { workingIndicatorPlacement: "editor-border", invalidWorkingIndicatorPlacement: null };
 
   const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
-  if (normalized === "editor-border" || normalized === "above-powerline") {
+  if (normalized === "editor-border" || normalized === "above-status-bar") {
     return { workingIndicatorPlacement: normalized, invalidWorkingIndicatorPlacement: null };
   }
 
@@ -161,7 +161,7 @@ function normalizePillForeground(value: unknown, fallback: string): string {
 /** Resolve an optional process-local foreground override without weakening config validation. */
 export function resolvePillForeground(
   configured: string,
-  override: unknown = process.env.POWERLINE_PILL_FOREGROUND,
+  override: unknown = process.env.PI_STATUS_BAR_PILL_FOREGROUND,
 ): string {
   return normalizePillForeground(override, "") || configured;
 }
@@ -352,7 +352,7 @@ function normalizeLayout(
     : { layout: null, invalidLayoutSegments };
 }
 
-function normalizeQueueOptions(raw: unknown): PowerlineConfig["queue"] {
+function normalizeQueueOptions(raw: unknown): StatusBarConfig["queue"] {
   if (!isRecord(raw)) return { compactPromptMode: "queue" };
   return {
     compactPromptMode: raw.compactPromptMode === "native" ? "native" : "queue",
@@ -470,7 +470,7 @@ const DEFAULT_PILL_GROUPS = [
   ["path", "git"],
 ];
 
-export function parsePowerlineConfig(setting: unknown, presets: readonly StatusLinePreset[]): PowerlineConfig {
+export function parseStatusBarConfig(setting: unknown, presets: readonly StatusLinePreset[]): StatusBarConfig {
   const value = isRecord(setting) ? setting : {};
   const preset = normalizePreset(value.preset ?? setting, presets) ?? "default";
   const useDefaultStyle = preset === "default";
@@ -579,22 +579,22 @@ export function mergeSegmentsWithCustomItems(
   };
 }
 
-export function nextPowerlineSettingWithPreset(existingPowerlineSetting: unknown, preset: StatusLinePreset): unknown {
-  if (!isRecord(existingPowerlineSetting)) {
+export function nextStatusBarSettingWithPreset(existingStatusBarSetting: unknown, preset: StatusLinePreset): unknown {
+  if (!isRecord(existingStatusBarSetting)) {
     return preset;
   }
-  return { ...existingPowerlineSetting, preset };
+  return { ...existingStatusBarSetting, preset };
 }
 
-export function nextPowerlineSettingWithOptions(
-  existingPowerlineSetting: unknown,
-  updates: Partial<Pick<PowerlineConfig, "welcome" | "stashSharpSShortcut" | "placement">>,
+export function nextStatusBarSettingWithOptions(
+  existingStatusBarSetting: unknown,
+  updates: Partial<Pick<StatusBarConfig, "welcome" | "stashSharpSShortcut" | "placement">>,
   currentPreset: StatusLinePreset,
 ): unknown {
-  if (!isRecord(existingPowerlineSetting)) {
+  if (!isRecord(existingStatusBarSetting)) {
     return { preset: currentPreset, ...updates };
   }
-  return { ...existingPowerlineSetting, ...updates };
+  return { ...existingStatusBarSetting, ...updates };
 }
 
 function normalizeHiddenExtensionStatusKeys(value: unknown): string[] {

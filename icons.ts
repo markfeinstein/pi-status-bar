@@ -174,7 +174,7 @@ export const ASCII_SEPARATORS: SeparatorChars = {
   dot: ".",
 };
 
-// Infer Nerd Font support from an environment override, the Powerline setting,
+// Infer Nerd Font support from an environment override, the Status Bar setting,
 // and finally terminal-name heuristics.
 let configuredNerdFonts: boolean | null = null;
 
@@ -184,8 +184,8 @@ export function setNerdFontsPreference(value: boolean | null | undefined): void 
 
 export function hasNerdFonts(): boolean {
   // Environment remains the per-terminal escape hatch and wins when explicit.
-  if (process.env.POWERLINE_NERD_FONTS === "1") return true;
-  if (process.env.POWERLINE_NERD_FONTS === "0") return false;
+  if (process.env.PI_STATUS_BAR_NERD_FONTS === "1") return true;
+  if (process.env.PI_STATUS_BAR_NERD_FONTS === "0") return false;
 
   if (configuredNerdFonts !== null) return configuredNerdFonts;
 

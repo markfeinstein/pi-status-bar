@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { PowerlineQueueStore, currentQueueContext, formatQueueDeliveryText, parseCompactQueuedPrompt } from "../queue/store.ts";
+import { StatusBarQueueStore, currentQueueContext, formatQueueDeliveryText, parseCompactQueuedPrompt } from "../queue/store.ts";
 
-function withStore(fn: (store: PowerlineQueueStore, dir: string) => void): void {
-  const dir = mkdtempSync(join(tmpdir(), "powerline-queue-"));
+function withStore(fn: (store: StatusBarQueueStore, dir: string) => void): void {
+  const dir = mkdtempSync(join(tmpdir(), "status-bar-queue-"));
   try {
-    fn(new PowerlineQueueStore(join(dir, "inbox.jsonl"), join(dir, "projects.json")), dir);
+    fn(new StatusBarQueueStore(join(dir, "inbox.jsonl"), join(dir, "projects.json")), dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -75,7 +75,7 @@ test("summaries follow external edits and replacement without losing writes or e
   listed.length = 0;
   assert.equal(store.summarize(context, false).leadingText, "other");
 
-  const external = new PowerlineQueueStore(path, join(dir, "projects.json"));
+  const external = new StatusBarQueueStore(path, join(dir, "projects.json"));
   const second = external.add({ ...input, text: "second", now: 101 });
   // Local read-modify-write must include the external addition, even with a warm snapshot.
   store.update(first.id, { status: "blocked" });
@@ -118,6 +118,6 @@ test("summary snapshots recover after missing files and read errors", () => with
 test("queue store times out instead of stealing an existing lock", () => withStore((store, dir) => {
   const lockPath = join(dir, "inbox.jsonl.lock");
   mkdirSync(lockPath);
-  assert.throws(() => store.add({ text: "blocked write", source: { cwd: "/tmp/project" }, target: { kind: "project", cwd: "/tmp/project" }, intent: "follow-up" }), /Timed out waiting for Powerline queue store lock/);
+  assert.throws(() => store.add({ text: "blocked write", source: { cwd: "/tmp/project" }, target: { kind: "project", cwd: "/tmp/project" }, intent: "follow-up" }), /Timed out waiting for Status Bar queue store lock/);
   assert.equal(existsSync(lockPath), true);
 }));

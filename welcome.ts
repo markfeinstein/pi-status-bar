@@ -352,7 +352,7 @@ function logDiscoveryError(scope: string, error: unknown): void {
     loggedDiscoveryErrors.clear();
   }
 
-  console.debug(`[powerline-welcome] ${scope}:`, error);
+  console.debug(`[status-bar-welcome] ${scope}:`, error);
 }
 
 /** Count Pi's effective prompt and skill commands after resource resolution. */

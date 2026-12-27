@@ -6,11 +6,11 @@ import { join } from "node:path";
 
 type Editor = { getText(): string; handleInput(data: string): void; onSubmit?: (text: string) => void };
 
-async function editorHarness(t: test.TestContext, powerline: Record<string, unknown>) {
-  const root = mkdtempSync(join(tmpdir(), "powerline-send-delay-"));
+async function editorHarness(t: test.TestContext, statusBar: Record<string, unknown>) {
+  const root = mkdtempSync(join(tmpdir(), "status-bar-send-delay-"));
   const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
   process.env.PI_CODING_AGENT_DIR = root;
-  writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false, ...powerline }, bashMode: { completions: false } }));
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: { welcome: false, ...statusBar }, bashMode: { completions: false } }));
   const { default: extension } = await import("../index.ts");
   const { KeybindingsManager } = await import(new URL("../node_modules/@earendil-works/pi-coding-agent/dist/core/keybindings.js", import.meta.url).href);
   const sent: string[] = [];
@@ -57,7 +57,7 @@ async function editorHarness(t: test.TestContext, powerline: Record<string, unkn
     tick: (ms: number) => t.mock.timers.tick(ms),
     startCompaction: () => handlers.get("session_before_compact")?.({}, ctx),
     queued: () => {
-      const inbox = join(root, "powerline-footer", "inbox.jsonl");
+      const inbox = join(root, "pi-status-bar", "inbox.jsonl");
       return existsSync(inbox) ? readFileSync(inbox, "utf-8").split("\n").filter(Boolean).map((line) => JSON.parse(line).text) : [];
     },
   };
@@ -112,7 +112,7 @@ for (const [compactPromptMode, sent, queued] of [
 // Pi embeds working, compaction, summarization, and retry status in the editor
 // border only when the editor opts in; otherwise it draws its own row above the bar.
 for (const [workingIndicatorPlacement, embedded] of [
-  ["above-powerline", false],
+  ["above-status-bar", false],
   // Each session_start re-reads settings, so the next editor flips back.
   [undefined, true],
   ["editor-border", true],

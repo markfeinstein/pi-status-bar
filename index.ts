@@ -10,7 +10,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rea
 import { join, dirname } from "node:path";
 
 import type { ColorScheme, SegmentContext, StatusLinePreset, StatusLineSegmentId, StatusLineSeparatorStyle } from "./types.ts";
-import type { PowerlineConfig } from "./powerline-config.ts";
+import type { StatusBarConfig } from "./status-bar-config.ts";
 import { BashTranscriptStore } from "./bash-mode/transcript.ts";
 import {
   BashCompletionEngine,
@@ -24,8 +24,8 @@ import { ManagedShellSession } from "./bash-mode/shell-session.ts";
 import { matchHistoryEntries, readGlobalShellHistory, readProjectHistory, appendProjectHistory } from "./bash-mode/history.ts";
 import type { BashModeSettings } from "./bash-mode/types.ts";
 import { getPreset, PRESETS } from "./presets.ts";
-import { getAgentPath } from "./paths.ts";
-import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentOptions, mergeSegmentsWithCustomItems, nextPowerlineSettingWithOptions, nextPowerlineSettingWithPreset, parsePowerlineConfig, resolvePillForeground } from "./powerline-config.ts";
+import { getAgentPath, migrateStatusBarState } from "./paths.ts";
+import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentOptions, mergeSegmentsWithCustomItems, nextStatusBarSettingWithOptions, nextStatusBarSettingWithPreset, parseStatusBarConfig, resolvePillForeground } from "./status-bar-config.ts";
 import { getSeparator } from "./separators.ts";
 import { getIcons, setNerdFontsPreference } from "./icons.ts";
 import { buildPillUnits, DEFAULT_PILL_BACKGROUND, type PillSegment, wrapInPillGroup } from "./pills.ts";
@@ -69,15 +69,15 @@ import {
   setVibeWorkingMessageTheme,
   setVibeWorkingMessageColor,
 } from "./working-vibes.ts";
-import { PowerlineQueueStore, currentQueueContext, formatQueueDeliveryText, parseCompactQueuedPrompt } from "./queue/store.ts";
+import { StatusBarQueueStore, currentQueueContext, formatQueueDeliveryText, parseCompactQueuedPrompt } from "./queue/store.ts";
 import { canWaitAsFollowUp } from "./auto-follow-up.ts";
-import type { PowerlineQueueItem, QueueContext, QueueIntent, QueueSummary, QueueTarget } from "./queue/types.ts";
+import type { StatusBarQueueItem, QueueContext, QueueIntent, QueueSummary, QueueTarget } from "./queue/types.ts";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Configuration
 // ═══════════════════════════════════════════════════════════════════════════
 
-let config: PowerlineConfig = {
+let config: StatusBarConfig = {
   preset: "default",
   customItems: [],
   disabledSegments: [],
@@ -118,7 +118,7 @@ let customCompactionEnabled = false;
 
 type ShortcutBinding = string | null;
 
-export interface PowerlineShortcuts {
+export interface StatusBarShortcuts {
   stashHistory: ShortcutBinding;
   copyEditor: ShortcutBinding;
   cutEditor: ShortcutBinding;
@@ -128,8 +128,8 @@ export interface PowerlineShortcuts {
   editorEnd: ShortcutBinding;
 }
 
-type PowerlineShortcutKey = keyof PowerlineShortcuts;
-type PowerlineShortcutAction =
+type StatusBarShortcutKey = keyof StatusBarShortcuts;
+type StatusBarShortcutAction =
   | { kind: "stashHistory" }
   | { kind: "copyEditor" }
   | { kind: "cutEditor" }
@@ -142,7 +142,7 @@ const PROJECT_PROMPT_HISTORY_FILE_LIMIT = 50;
 const PROJECT_PROMPT_HISTORY_MAX_BYTES = 3 * 1024 * 1024;
 const PROJECT_PROMPT_HISTORY_FILE_MAX_BYTES = 64 * 1024;
 const STASH_PREVIEW_WIDTH = 72;
-const DEFAULT_SHORTCUTS: PowerlineShortcuts = {
+const DEFAULT_SHORTCUTS: StatusBarShortcuts = {
   stashHistory: "ctrl+alt+h",
   copyEditor: "ctrl+alt+c",
   cutEditor: "ctrl+alt+x",
@@ -157,7 +157,7 @@ const DEFAULT_BASH_MODE_SETTINGS = {
   transcriptMaxLines: 2000,
   transcriptMaxBytes: 512 * 1024,
 } as const satisfies BashModeSettings;
-const SHORTCUT_KEYS: PowerlineShortcutKey[] = ["stashHistory", "copyEditor", "cutEditor", "queueOpen", "reply", "editorStart", "editorEnd"];
+const SHORTCUT_KEYS: StatusBarShortcutKey[] = ["stashHistory", "copyEditor", "cutEditor", "queueOpen", "reply", "editorStart", "editorEnd"];
 const APP_RESERVED_SHORTCUTS = [
   "escape",
   "ctrl+c",
@@ -205,9 +205,9 @@ const CONTEXT_STATUS_RENDER_MS = 250;
 const EDITOR_STATUS_DEFER_MS = 150;
 const COMPLETED_TURN_DISPLAY_MS = 10_000;
 const QUEUE_SUMMARY_CACHE_TTL_MS = 250;
-const PROMPT_HISTORY_TRACKED = Symbol.for("powerlinePromptHistoryTracked");
-const PROMPT_HISTORY_STATE_KEY = Symbol.for("powerlinePromptHistoryState");
-const ACTIVE_STASH_RELOAD_STATE_KEY = Symbol.for("pi-powerline-footer.active-stash-reload.v1");
+const PROMPT_HISTORY_TRACKED = Symbol.for("statusBarPromptHistoryTracked");
+const PROMPT_HISTORY_STATE_KEY = Symbol.for("statusBarPromptHistoryState");
+const ACTIVE_STASH_RELOAD_STATE_KEY = Symbol.for("pi-status-bar.active-stash-reload.v1");
 
 interface PromptHistoryEditor {
   addToHistory?: (text: string) => void;
@@ -377,7 +377,7 @@ function readSettingsFile(settingsPath: string): Record<string, unknown> {
 
     const parsed = JSON.parse(readFileSync(settingsPath, "utf-8"));
     if (!isRecord(parsed)) {
-      console.debug(`[powerline-footer] Ignoring non-object settings at ${settingsPath}`);
+      console.debug(`[pi-status-bar] Ignoring non-object settings at ${settingsPath}`);
       return {};
     }
 
@@ -385,7 +385,7 @@ function readSettingsFile(settingsPath: string): Record<string, unknown> {
   } catch (error) {
     // Settings are user-edited input. Log and keep the extension running with defaults
     // instead of crashing the UI during startup.
-    console.debug(`[powerline-footer] Failed to read settings from ${settingsPath}:`, error);
+    console.debug(`[pi-status-bar] Failed to read settings from ${settingsPath}:`, error);
     return {};
   }
 }
@@ -398,7 +398,7 @@ function readWritableSettingsFile(settingsPath: string): Record<string, unknown>
   try {
     const parsed = JSON.parse(readFileSync(settingsPath, "utf-8"));
     if (!isRecord(parsed)) {
-      console.debug(`[powerline-footer] Refusing to write settings to non-object file at ${settingsPath}`);
+      console.debug(`[pi-status-bar] Refusing to write settings to non-object file at ${settingsPath}`);
       return null;
     }
 
@@ -406,7 +406,7 @@ function readWritableSettingsFile(settingsPath: string): Record<string, unknown>
   } catch (error) {
     // Do not overwrite malformed user settings with partial data. Surface the failure
     // through the command handler so the user can fix the file intentionally.
-    console.debug(`[powerline-footer] Failed to parse settings at ${settingsPath}:`, error);
+    console.debug(`[pi-status-bar] Failed to parse settings at ${settingsPath}:`, error);
     return null;
   }
 }
@@ -418,7 +418,7 @@ function readCompactionPolicyEnabled(configPath: string): boolean | undefined {
     if (!isRecord(parsed) || typeof parsed.enabled !== "boolean") return false;
     return parsed.enabled;
   } catch (error) {
-    console.debug(`[powerline-footer] Failed to read compaction policy from ${configPath}:`, error);
+    console.debug(`[pi-status-bar] Failed to read compaction policy from ${configPath}:`, error);
     return false;
   }
 }
@@ -437,7 +437,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function getStashHistoryPath(): string {
-  return getAgentPath("powerline-footer", "stash-history.json");
+  return getAgentPath("pi-status-bar", "stash-history.json");
 }
 
 function getSessionsPath(): string {
@@ -599,13 +599,13 @@ function readPersistedStashHistory(): string[] {
 
     const parsed = JSON.parse(readFileSync(stashHistoryPath, "utf-8"));
     if (!isRecord(parsed)) {
-      console.debug(`[powerline-footer] Ignoring invalid stash history at ${stashHistoryPath}`);
+      console.debug(`[pi-status-bar] Ignoring invalid stash history at ${stashHistoryPath}`);
       return [];
     }
 
     return normalizeStashHistoryEntries(parsed.history);
   } catch (error) {
-    console.debug(`[powerline-footer] Failed to read stash history from ${stashHistoryPath}:`, error);
+    console.debug(`[pi-status-bar] Failed to read stash history from ${stashHistoryPath}:`, error);
     return [];
   }
 }
@@ -621,15 +621,30 @@ function persistStashHistory(history: string[]): void {
     mkdirSync(dirname(stashHistoryPath), { recursive: true });
     writeFileSync(stashHistoryPath, JSON.stringify(payload, null, 2) + "\n");
   } catch (error) {
-    console.debug(`[powerline-footer] Failed to persist stash history to ${stashHistoryPath}:`, error);
+    console.debug(`[pi-status-bar] Failed to persist stash history to ${stashHistoryPath}:`, error);
   }
 }
 
-function readSettings(cwd: string = process.cwd()): Record<string, unknown> {
-  return mergeSettings(readSettingsFile(getSettingsPath()), readSettingsFile(getProjectSettingsPath(cwd)));
+function normalizePreviousSettings(settings: Record<string, unknown>): Record<string, unknown> {
+  const { powerline, powerlineShortcuts, ...current } = settings;
+  if (!("statusBar" in current) && "powerline" in settings) current.statusBar = powerline;
+  if (!("statusBarShortcuts" in current) && "powerlineShortcuts" in settings) current.statusBarShortcuts = powerlineShortcuts;
+  const statusBar = current.statusBar;
+  if (isRecord(statusBar) && typeof statusBar.workingIndicatorPlacement === "string"
+    && statusBar.workingIndicatorPlacement.trim().toLowerCase() === "above-powerline") {
+    current.statusBar = { ...statusBar, workingIndicatorPlacement: "above-status-bar" };
+  }
+  return current;
 }
 
-function writePowerlineSetting(cwd: string, update: (existingPowerlineSetting: unknown) => unknown): boolean {
+function readSettings(cwd: string = process.cwd()): Record<string, unknown> {
+  return mergeSettings(
+    normalizePreviousSettings(readSettingsFile(getSettingsPath())),
+    normalizePreviousSettings(readSettingsFile(getProjectSettingsPath(cwd))),
+  );
+}
+
+function writeStatusBarSetting(cwd: string, update: (existingStatusBarSetting: unknown) => unknown): boolean {
   const globalSettingsPath = getSettingsPath();
   const projectSettingsPath = getProjectSettingsPath(cwd);
   const globalSettings = readWritableSettingsFile(globalSettingsPath);
@@ -639,35 +654,36 @@ function writePowerlineSetting(cwd: string, update: (existingPowerlineSetting: u
     return false;
   }
 
-  const writeToProject = Object.prototype.hasOwnProperty.call(projectSettings, "powerline");
+  const normalizedProject = normalizePreviousSettings(projectSettings);
+  const writeToProject = "statusBar" in normalizedProject;
   const settingsPath = writeToProject ? projectSettingsPath : globalSettingsPath;
-  const settings = writeToProject ? projectSettings : globalSettings;
+  const settings = writeToProject ? normalizedProject : normalizePreviousSettings(globalSettings);
 
-  settings.powerline = update(settings.powerline);
+  settings.statusBar = update(settings.statusBar);
 
   try {
     mkdirSync(dirname(settingsPath), { recursive: true });
     writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
     return true;
   } catch (error) {
-    console.debug(`[powerline-footer] Failed to persist powerline setting to ${settingsPath}:`, error);
+    console.debug(`[pi-status-bar] Failed to persist statusBar setting to ${settingsPath}:`, error);
     return false;
   }
 }
 
-function writePowerlinePresetSetting(preset: StatusLinePreset, cwd: string = process.cwd()): boolean {
-  return writePowerlineSetting(cwd, (existingPowerlineSetting) => (
-    nextPowerlineSettingWithPreset(existingPowerlineSetting, preset)
+function writeStatusBarPresetSetting(preset: StatusLinePreset, cwd: string = process.cwd()): boolean {
+  return writeStatusBarSetting(cwd, (existingStatusBarSetting) => (
+    nextStatusBarSettingWithPreset(existingStatusBarSetting, preset)
   ));
 }
 
-function writePowerlineOptionSetting(
+function writeStatusBarOptionSetting(
   cwd: string,
-  updates: Partial<Pick<PowerlineConfig, "welcome" | "stashSharpSShortcut" | "placement">>,
+  updates: Partial<Pick<StatusBarConfig, "welcome" | "stashSharpSShortcut" | "placement">>,
   currentPreset: StatusLinePreset,
 ): boolean {
-  return writePowerlineSetting(cwd, (existingPowerlineSetting) => (
-    nextPowerlineSettingWithOptions(existingPowerlineSetting, updates, currentPreset)
+  return writeStatusBarSetting(cwd, (existingStatusBarSetting) => (
+    nextStatusBarSettingWithOptions(existingStatusBarSetting, updates, currentPreset)
   ));
 }
 
@@ -803,7 +819,7 @@ function parseShortcutSetting(value: unknown): ShortcutBinding | undefined {
   return parseShortcutOverride(value) ?? undefined;
 }
 
-function findShortcutReplacement(key: PowerlineShortcutKey, used: Set<string>): string | null {
+function findShortcutReplacement(key: StatusBarShortcutKey, used: Set<string>): string | null {
   const preferred = DEFAULT_SHORTCUTS[key];
   if (preferred && !used.has(shortcutUsageKey(preferred))) {
     return preferred;
@@ -811,7 +827,7 @@ function findShortcutReplacement(key: PowerlineShortcutKey, used: Set<string>): 
   return null;
 }
 
-function shortcutBelongsToOtherDefault(key: PowerlineShortcutKey, shortcut: string): boolean {
+function shortcutBelongsToOtherDefault(key: StatusBarShortcutKey, shortcut: string): boolean {
   const usageKey = shortcutUsageKey(shortcut);
   return SHORTCUT_KEYS.some((shortcutKey) => {
     const defaultShortcut = DEFAULT_SHORTCUTS[shortcutKey];
@@ -829,9 +845,9 @@ function bashToggleShortcutReservation(settings: Record<string, unknown>): Short
   return parsed === undefined ? DEFAULT_BASH_MODE_SETTINGS.toggleShortcut : parsed;
 }
 
-export function resolveShortcutConfig(settings: Record<string, unknown>): PowerlineShortcuts {
-  const resolved: PowerlineShortcuts = { ...DEFAULT_SHORTCUTS };
-  const shortcutSettings = settings.powerlineShortcuts;
+export function resolveShortcutConfig(settings: Record<string, unknown>): StatusBarShortcuts {
+  const resolved: StatusBarShortcuts = { ...DEFAULT_SHORTCUTS };
+  const shortcutSettings = settings.statusBarShortcuts;
 
   if (isRecord(shortcutSettings)) {
     for (const key of SHORTCUT_KEYS) {
@@ -867,13 +883,13 @@ export function resolveShortcutConfig(settings: Record<string, unknown>): Powerl
 
     const replacement = findShortcutReplacement(key, used);
     if (!replacement) {
-      console.debug(`[powerline-footer] Shortcut conflict for ${key}: "${configured}" is already in use`);
+      console.debug(`[pi-status-bar] Shortcut conflict for ${key}: "${configured}" is already in use`);
       resolved[key] = null;
       continue;
     }
 
     console.debug(
-      `[powerline-footer] Shortcut conflict for ${key}: "${configured}" replaced with "${replacement}"`,
+      `[pi-status-bar] Shortcut conflict for ${key}: "${configured}" replaced with "${replacement}"`,
     );
 
     resolved[key] = replacement;
@@ -883,11 +899,11 @@ export function resolveShortcutConfig(settings: Record<string, unknown>): Powerl
   return resolved;
 }
 
-export function parseBashModeSettings(settings: Record<string, unknown>, powerlineShortcuts?: PowerlineShortcuts): BashModeSettings {
+export function parseBashModeSettings(settings: Record<string, unknown>, statusBarShortcuts?: StatusBarShortcuts): BashModeSettings {
   const raw = isRecord(settings.bashMode) ? settings.bashMode : {};
   const used = new Set(Array.from(reservedShortcuts(), shortcutUsageKey));
-  if (powerlineShortcuts) {
-    for (const shortcut of Object.values(powerlineShortcuts)) {
+  if (statusBarShortcuts) {
+    for (const shortcut of Object.values(statusBarShortcuts)) {
       if (shortcut) {
         used.add(shortcutUsageKey(shortcut));
       }
@@ -909,7 +925,7 @@ export function parseBashModeSettings(settings: Record<string, unknown>, powerli
 
   if (configuredToggleShortcut && toggleShortcut !== configuredToggleShortcut) {
     console.debug(
-      `[powerline-footer] Bash mode shortcut conflict: "${configuredToggleShortcut}" replaced with "${toggleShortcut ?? "disabled"}"`,
+      `[pi-status-bar] Bash mode shortcut conflict: "${configuredToggleShortcut}" replaced with "${toggleShortcut ?? "disabled"}"`,
     );
   }
   const completions = typeof raw.completions === "boolean"
@@ -1047,7 +1063,7 @@ export function colorEditorBorder(editor: unknown, text: string): string {
     : `${getFgAnsiCode("sep")}${text}${ansi.reset}`;
 }
 
-export function renderFastPowerlineEditor(
+export function renderFastStatusBarEditor(
   editor: unknown,
   width: number,
   options: { bashModeActive: boolean; completionsEnabled: boolean },
@@ -1263,41 +1279,43 @@ function computeResponsiveLayout(
 function warnInvalidSegmentSettings(ctx: any): void {
   if (config.invalidDisabledSegments.length > 0) {
     const invalid = config.invalidDisabledSegments.map((id) => JSON.stringify(id)).join(", ");
-    const message = `Ignoring unknown powerline disabled segment${config.invalidDisabledSegments.length === 1 ? "" : "s"}: ${invalid}`;
-    console.warn(`[powerline-footer] ${message}`);
+    const message = `Ignoring unknown statusBar disabled segment${config.invalidDisabledSegments.length === 1 ? "" : "s"}: ${invalid}`;
+    console.warn(`[pi-status-bar] ${message}`);
     if (ctx.hasUI) ctx.ui.notify(message, "warning");
   }
 
   if (config.invalidLayoutSegments.length > 0) {
     const invalid = config.invalidLayoutSegments.map((id) => JSON.stringify(id)).join(", ");
-    const message = `Ignoring unknown powerline layout segment${config.invalidLayoutSegments.length === 1 ? "" : "s"}: ${invalid}`;
-    console.warn(`[powerline-footer] ${message}`);
+    const message = `Ignoring unknown statusBar layout segment${config.invalidLayoutSegments.length === 1 ? "" : "s"}: ${invalid}`;
+    console.warn(`[pi-status-bar] ${message}`);
     if (ctx.hasUI) ctx.ui.notify(message, "warning");
   }
 
   if (config.invalidPlacement !== null) {
-    const message = `Ignoring invalid powerline placement: ${JSON.stringify(config.invalidPlacement)}`;
-    console.warn(`[powerline-footer] ${message}`);
+    const message = `Ignoring invalid statusBar placement: ${JSON.stringify(config.invalidPlacement)}`;
+    console.warn(`[pi-status-bar] ${message}`);
     if (ctx.hasUI) ctx.ui.notify(message, "warning");
   }
 
   if (config.invalidSecondaryOverflow !== null) {
-    const message = `Ignoring invalid powerline secondaryOverflow: ${JSON.stringify(config.invalidSecondaryOverflow)}`;
-    console.warn(`[powerline-footer] ${message}`);
+    const message = `Ignoring invalid statusBar secondaryOverflow: ${JSON.stringify(config.invalidSecondaryOverflow)}`;
+    console.warn(`[pi-status-bar] ${message}`);
     if (ctx.hasUI) ctx.ui.notify(message, "warning");
   }
 
   if (config.invalidWorkingIndicatorPlacement !== null) {
-    const message = `Ignoring invalid powerline workingIndicatorPlacement: ${JSON.stringify(config.invalidWorkingIndicatorPlacement)}`;
-    console.warn(`[powerline-footer] ${message}`);
+    const message = `Ignoring invalid statusBar workingIndicatorPlacement: ${JSON.stringify(config.invalidWorkingIndicatorPlacement)}`;
+    console.warn(`[pi-status-bar] ${message}`);
     if (ctx.hasUI) ctx.ui.notify(message, "warning");
   }
 }
 
-export default function powerlineFooter(pi: ExtensionAPI) {
+export default function statusBarExtension(pi: ExtensionAPI) {
+  migrateStatusBarState();
   const editorPerf = new EditorPerfProfiler(readEditorPerfOptions());
   const startupSettings = readSettings();
-  config = parsePowerlineConfig(startupSettings.powerline, PRESET_NAMES);
+  let activeStatusBarSetting = startupSettings.statusBar;
+  config = parseStatusBarConfig(activeStatusBarSetting, PRESET_NAMES);
   setNerdFontsPreference(config.nerdFonts);
   let resolvedShortcuts = resolveShortcutConfig(startupSettings);
   let bashModeSettings = parseBashModeSettings(startupSettings, resolvedShortcuts);
@@ -1341,7 +1359,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   let bashTranscript = new BashTranscriptStore(bashModeSettings);
   let bashCompletionEngine = new BashCompletionEngine();
   let shellSession: ManagedShellSession | null = null;
-  const queueStore = new PowerlineQueueStore();
+  const queueStore = new StatusBarQueueStore();
   let queueSummaryCache: {
     cwd: string;
     sessionId?: string;
@@ -1349,7 +1367,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     expiresAt: number;
     summary: QueueSummary;
   } | null = null;
-  let powerlineCompacting = false;
+  let statusBarCompacting = false;
   let compactionGeneration = 0;
   let pendingSend: {
     text: string;
@@ -1362,7 +1380,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   let queueDeliveryTimer: ReturnType<typeof setTimeout> | null = null;
   const pendingQueueDeliveries = new Map<string, { text: string; timer: ReturnType<typeof setTimeout> }>();
 
-  // Cache for the top and secondary powerline widgets.
+  // Cache for the top and secondary statusBar widgets.
   let lastLayoutWidth = 0;
   let lastLayoutResult: ResponsiveLayout | null = null;
   let lastLayoutTimestamp = 0;
@@ -1619,17 +1637,17 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       queueSummaryCache
       && queueSummaryCache.cwd === context.cwd
       && queueSummaryCache.sessionId === context.sessionId
-      && queueSummaryCache.compacting === powerlineCompacting
+      && queueSummaryCache.compacting === statusBarCompacting
       && now < queueSummaryCache.expiresAt
     ) {
       return queueSummaryCache.summary;
     }
 
-    const summary = queueStore.summarize(context, powerlineCompacting);
+    const summary = queueStore.summarize(context, statusBarCompacting);
     queueSummaryCache = {
       cwd: context.cwd,
       ...(context.sessionId ? { sessionId: context.sessionId } : {}),
-      compacting: powerlineCompacting,
+      compacting: statusBarCompacting,
       expiresAt: now + QUEUE_SUMMARY_CACHE_TTL_MS,
       summary,
     };
@@ -1641,18 +1659,18 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     requestImmediateStatusRender({ deferDuringTyping: false });
   }
 
-  function queueItemLabel(item: PowerlineQueueItem): string {
+  function queueItemLabel(item: StatusBarQueueItem): string {
     const status = item.status === "queued" ? item.intent : `${item.intent}/${item.status}`;
     return `${item.id} ${status} ${buildStashPreview(item.text, 56)}`;
   }
 
-  function queueItemDescription(item: PowerlineQueueItem): string {
+  function queueItemDescription(item: StatusBarQueueItem): string {
     if (item.target.kind === "global") return "global";
     if (item.target.kind === "current-session") return "current session";
     return item.target.alias ? `@${item.target.alias}` : item.target.cwd;
   }
 
-  function captureQueueItem(ctx: any, text: string, intent: QueueIntent, target: QueueTarget): PowerlineQueueItem {
+  function captureQueueItem(ctx: any, text: string, intent: QueueIntent, target: QueueTarget): StatusBarQueueItem {
     const item = queueStore.add({
       text,
       intent,
@@ -1663,7 +1681,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return item;
   }
 
-  function capturePostCompactPrompt(ctx: any, text: string): PowerlineQueueItem | null {
+  function capturePostCompactPrompt(ctx: any, text: string): StatusBarQueueItem | null {
     const trimmed = text.trim();
     if (!trimmed) return null;
 
@@ -1686,7 +1704,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     const pending = takePendingSend();
     if (!pending) return;
     // Mirror the editor's compaction capture: in queue mode a delayed prompt never lands in Pi's native compaction queue.
-    if (powerlineCompacting && config.queue.compactPromptMode === "queue" && currentCtx) {
+    if (statusBarCompacting && config.queue.compactPromptMode === "queue" && currentCtx) {
       currentEditor?.addToHistory?.(pending.text);
       capturePostCompactPrompt(currentCtx, pending.text);
       return;
@@ -1723,7 +1741,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     tuiRef?.requestRender();
   }
 
-  function deliveryModeForItem(ctx: any, item: PowerlineQueueItem): "steer" | "followUp" | undefined {
+  function deliveryModeForItem(ctx: any, item: StatusBarQueueItem): "steer" | "followUp" | undefined {
     const idle = typeof ctx.isIdle === "function" ? ctx.isIdle() : true;
     if (idle) return undefined;
     return item.intent === "steer" ? "steer" : "followUp";
@@ -1736,7 +1754,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     pendingQueueDeliveries.delete(id);
   }
 
-  function trackPendingQueueDelivery(item: PowerlineQueueItem, text: string): void {
+  function trackPendingQueueDelivery(item: StatusBarQueueItem, text: string): void {
     clearPendingQueueDelivery(item.id);
     const timer = setTimeout(() => {
       pendingQueueDeliveries.delete(item.id);
@@ -1777,8 +1795,8 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     }
   }
 
-  function deliverQueueItem(ctx: any, item: PowerlineQueueItem): boolean {
-    if (powerlineCompacting) {
+  function deliverQueueItem(ctx: any, item: StatusBarQueueItem): boolean {
+    if (statusBarCompacting) {
       queueStore.update(item.id, { status: "queued" });
       requestQueueRender();
       return false;
@@ -1862,13 +1880,13 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
   function finishFailedCompaction(ctx: any, errorMessage: string): void {
     compactionGeneration++;
-    powerlineCompacting = false;
+    statusBarCompacting = false;
     cancelPostCompactionDelivery();
     blockPostCompactionQueue(ctx, errorMessage);
     requestQueueRender();
   }
 
-  async function chooseQueueAction(ctx: any, item: PowerlineQueueItem): Promise<void> {
+  async function chooseQueueAction(ctx: any, item: StatusBarQueueItem): Promise<void> {
     const actions: SelectItem[] = [
       { value: "send", label: "Send to current session", description: "Deliver as prompt/follow-up" },
       { value: "edit", label: "Edit in prompt", description: "Move text into the editor" },
@@ -1918,7 +1936,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     }));
     const selected = await showSelectOverlay(
       ctx,
-      "Powerline queue",
+      "Status Bar queue",
       "↑↓ navigate • enter manage • esc cancel",
       items,
       Math.min(active.length, 12),
@@ -1970,7 +1988,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     isStreaming = false;
     liveAssistantUsage = null;
     approximateContextUsage = event.reason === "reload" ? estimateUnknownContextUsage(ctx) : null;
-    powerlineCompacting = false;
+    statusBarCompacting = false;
     cancelPostCompactionDelivery();
     if (event.reason === "reload") {
       stashedEditorText = takeActiveStashReload(ctx);
@@ -1983,7 +2001,8 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     resolvedShortcuts = resolveShortcutConfig(settings);
     bashModeSettings = parseBashModeSettings(settings, resolvedShortcuts);
     showLastPrompt = settings.showLastPrompt !== false;
-    config = parsePowerlineConfig(settings.powerline, PRESET_NAMES);
+    activeStatusBarSetting = settings.statusBar;
+    config = parseStatusBarConfig(activeStatusBarSetting, PRESET_NAMES);
     setNerdFontsPreference(config.nerdFonts);
     warnInvalidSegmentSettings(ctx);
     stashedPromptHistory = readPersistedStashHistory();
@@ -2046,7 +2065,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     shellSession = null;
     cancelPostCompactionDelivery();
     requeuePendingQueueDeliveries("Session ended before queued message started");
-    powerlineCompacting = false;
+    statusBarCompacting = false;
     bashModeActive = false;
     currentCtx = null;
     footerDataRef = null;
@@ -2248,7 +2267,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   });
 
   pi.on("session_before_compact", async (_event, ctx) => {
-    powerlineCompacting = true;
+    statusBarCompacting = true;
     currentCtx = ctx;
     isStreaming = false;
     liveAssistantUsage = null;
@@ -2260,7 +2279,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   });
 
   pi.on("session_compact", async (event, ctx) => {
-    powerlineCompacting = false;
+    statusBarCompacting = false;
     currentCtx = ctx;
     isStreaming = false;
     liveAssistantUsage = null;
@@ -2467,7 +2486,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       ));
   }
 
-  function getPowerlineShortcutAction(data: string): PowerlineShortcutAction | null {
+  function getStatusBarShortcutAction(data: string): StatusBarShortcutAction | null {
     if (isKeyRelease(data)) return null;
 
     if (isPromptHistoryShortcutInput(data)) {
@@ -2492,7 +2511,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return null;
   }
 
-  function runPowerlineShortcut(ctx: any, action: PowerlineShortcutAction): void {
+  function runStatusBarShortcut(ctx: any, action: StatusBarShortcutAction): void {
     if (action.kind === "stashHistory") {
       void openStashHistory(ctx);
       return;
@@ -2635,7 +2654,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   });
 
   pi.registerCommand("queue", {
-    description: "Manage Powerline queued prompts and project aliases",
+    description: "Manage Status Bar queued prompts and project aliases",
     handler: async (args, ctx) => {
       currentCtx = ctx;
       const parts = args.trim().split(/\s+/).filter(Boolean);
@@ -2729,8 +2748,8 @@ export default function powerlineFooter(pi: ExtensionAPI) {
   });
 
   // Command to toggle/configure
-  pi.registerCommand("powerline", {
-    description: "Configure powerline status (toggle, preset)",
+  pi.registerCommand("status-bar", {
+    description: "Configure Pi Status Bar (toggle, preset, placement)",
     handler: async (args, ctx) => {
       // Update context reference (command ctx may have more methods)
       currentCtx = ctx;
@@ -2740,7 +2759,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         enabled = !enabled;
         if (enabled) {
           setupCustomEditor(ctx);
-          ctx.ui.notify("Powerline enabled", "info");
+          ctx.ui.notify("Status Bar enabled", "info");
         } else {
           shellSession?.dispose();
           shellSession = null;
@@ -2760,19 +2779,19 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           ctx.ui.setEditorComponent(undefined);
           ctx.ui.setFooter(undefined);
           ctx.ui.setHeader(undefined);
-          ctx.ui.setWidget("powerline-top", undefined);
-          ctx.ui.setWidget("powerline-secondary", undefined);
-          ctx.ui.setWidget("powerline-bash-transcript", undefined);
-          ctx.ui.setWidget("powerline-status", undefined);
-          ctx.ui.setWidget("powerline-pending-send", undefined);
-          ctx.ui.setWidget("powerline-queue-preview", undefined);
-          ctx.ui.setWidget("powerline-last-prompt", undefined);
+          ctx.ui.setWidget("status-bar-top", undefined);
+          ctx.ui.setWidget("status-bar-secondary", undefined);
+          ctx.ui.setWidget("status-bar-bash-transcript", undefined);
+          ctx.ui.setWidget("status-bar-status", undefined);
+          ctx.ui.setWidget("status-bar-pending-send", undefined);
+          ctx.ui.setWidget("status-bar-queue-preview", undefined);
+          ctx.ui.setWidget("status-bar-last-prompt", undefined);
           footerDataRef = null;
           tuiRef = null;
           currentEditor = null;
           statusRenderScheduler.cancel();
           resetLayoutCache();
-          ctx.ui.notify("Powerline disabled", "info");
+          ctx.ui.notify("Status Bar disabled", "info");
         }
         return;
       }
@@ -2785,25 +2804,28 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           ? requestedPlacement
           : config.placement === "above" ? "below" : "above";
         config.invalidPlacement = null;
+        activeStatusBarSetting = nextStatusBarSettingWithOptions(activeStatusBarSetting, { placement: config.placement }, config.preset);
         if (enabled && ctx.hasUI) setupCustomEditor(ctx);
 
-        if (writePowerlineOptionSetting(ctx.cwd, { placement: config.placement }, config.preset)) {
-          ctx.ui.notify(`Powerline placement set to: ${config.placement}`, "info");
+        if (writeStatusBarOptionSetting(ctx.cwd, { placement: config.placement }, config.preset)) {
+          ctx.ui.notify(`Status Bar placement set to: ${config.placement}`, "info");
         } else {
-          ctx.ui.notify(`Powerline placement set to: ${config.placement} (not persisted; check settings.json)`, "warning");
+          ctx.ui.notify(`Status Bar placement set to: ${config.placement} (not persisted; check settings.json)`, "warning");
         }
         return;
       }
 
       const preset = normalizePreset(args);
       if (preset) {
-        config.preset = preset;
+        activeStatusBarSetting = nextStatusBarSettingWithPreset(activeStatusBarSetting, preset);
+        config = parseStatusBarConfig(activeStatusBarSetting, PRESET_NAMES);
+        setNerdFontsPreference(config.nerdFonts);
         resetLayoutCache();
         if (enabled) {
           setupCustomEditor(ctx);
         }
 
-        if (writePowerlinePresetSetting(preset, ctx.cwd)) {
+        if (writeStatusBarPresetSetting(preset, ctx.cwd)) {
           ctx.ui.notify(`Preset set to: ${preset}`, "info");
         } else {
           ctx.ui.notify(`Preset set to: ${preset} (not persisted; check settings.json)`, "warning");
@@ -2822,7 +2844,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     handler: async (_args, ctx) => {
       if (!ctx.hasUI) return;
       if (!enabled) {
-        ctx.ui.notify("Powerline is disabled", "info");
+        ctx.ui.notify("Status Bar is disabled", "info");
         return;
       }
 
@@ -2850,16 +2872,16 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     },
   });
 
-  pi.registerCommand("powerline-perf", {
+  pi.registerCommand("status-bar-perf", {
     description: "Show or reset opt-in editor performance profiling",
     handler: async (args, ctx) => {
       if (!editorPerf.options.enabled) {
-        ctx.ui.notify("Set POWERLINE_DEBUG_PERF=1 and reload to enable editor profiling", "info");
+        ctx.ui.notify("Set PI_STATUS_BAR_DEBUG_PERF=1 and reload to enable editor profiling", "info");
         return;
       }
       if (args.trim().toLowerCase() === "reset") {
         editorPerf.reset();
-        ctx.ui.notify("Powerline editor performance counters reset", "info");
+        ctx.ui.notify("Status Bar editor performance counters reset", "info");
         return;
       }
       ctx.ui.notify(editorPerf.report(), "info");
@@ -3069,7 +3091,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     const queueSummary: QueueSummary = allSegmentIds.includes("queue") ? getQueueSummary(ctx) : {
       queueCount: 0,
       blockedCount: 0,
-      compacting: powerlineCompacting,
+      compacting: statusBarCompacting,
       leadingText: null,
       leadingIntent: null,
       leadingStatus: null,
@@ -3163,7 +3185,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return lastLayoutResult;
   }
 
-  function renderPowerlineStatusLines(width: number): string[] {
+  function renderStatusBarStatusLines(width: number): string[] {
     if (!currentCtx || !footerDataRef) return [];
 
     const statuses = footerDataRef.getExtensionStatuses();
@@ -3181,20 +3203,20 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return notifications;
   }
 
-  function renderPowerlinePrimaryLines(width: number, theme: Theme): string[] {
+  function renderStatusBarPrimaryLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
 
     const layout = getResponsiveLayout(width, theme);
     return layout.topContent ? [layout.topContent] : [];
   }
 
-  function renderPowerlineSecondaryLines(width: number, theme: Theme): string[] {
+  function renderStatusBarSecondaryLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
 
     return [...getResponsiveLayout(width, theme).secondaryLines];
   }
 
-  function renderPowerlineQueuePreviewLines(width: number, theme: Theme): string[] {
+  function renderStatusBarQueuePreviewLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
     const summary = getQueueSummary(currentCtx);
     if (!summary.leadingText) return [];
@@ -3274,7 +3296,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     return lines;
   }
 
-  function installPowerlineWidgets(ctx: any) {
+  function installStatusBarWidgets(ctx: any) {
     if (!editorPerf.options.widgets) return;
 
     // Web frontends such as pi-web bind extensions in "rpc" mode, render widget
@@ -3287,19 +3309,19 @@ export default function powerlineFooter(pi: ExtensionAPI) {
     };
 
     if (terminalWidgets) {
-      ctx.ui.setWidget("powerline-status", () => ({
+      ctx.ui.setWidget("status-bar-status", () => ({
         dispose() {},
         invalidate() {
           requestStatusRender();
         },
         render(width: number): string[] {
-          return measureWidget("status", () => renderPowerlineStatusLines(width));
+          return measureWidget("status", () => renderStatusBarStatusLines(width));
         },
       }), { placement: "aboveEditor" });
     }
 
     if (terminalWidgets && editorPerf.options.lastPrompt) {
-      ctx.ui.setWidget("powerline-last-prompt", () => ({
+      ctx.ui.setWidget("status-bar-last-prompt", () => ({
         dispose() {},
         invalidate() {},
         render(width: number): string[] {
@@ -3308,20 +3330,20 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       }), { placement: "belowEditor" });
     }
 
-    ctx.ui.setWidget("powerline-top", (_tui: any, theme: Theme) => ({
+    ctx.ui.setWidget("status-bar-top", (_tui: any, theme: Theme) => ({
       dispose() {},
       invalidate() {
         resetLayoutCache();
       },
       render(width: number): string[] {
-        return measureWidget("primary", () => renderPowerlinePrimaryLines(width, theme));
+        return measureWidget("primary", () => renderStatusBarPrimaryLines(width, theme));
       },
     }), { placement: config.placement === "below" ? "belowEditor" : "aboveEditor" });
 
     if (!terminalWidgets) return;
 
     if (editorPerf.options.bashWidgets) {
-      ctx.ui.setWidget("powerline-bash-transcript", (_tui: any, theme: Theme) => ({
+      ctx.ui.setWidget("status-bar-bash-transcript", (_tui: any, theme: Theme) => ({
         dispose() {},
         invalidate() {},
         render(width: number): string[] {
@@ -3330,7 +3352,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       }), { placement: "belowEditor" });
     }
 
-    ctx.ui.setWidget("powerline-pending-send", (_tui: any, theme: Theme) => ({
+    ctx.ui.setWidget("status-bar-pending-send", (_tui: any, theme: Theme) => ({
       dispose() {},
       invalidate() {},
       render(width: number): string[] {
@@ -3338,11 +3360,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       },
     }), { placement: "belowEditor" });
 
-    ctx.ui.setWidget("powerline-queue-preview", (_tui: any, theme: Theme) => ({
+    ctx.ui.setWidget("status-bar-queue-preview", (_tui: any, theme: Theme) => ({
       dispose() {},
       invalidate() {},
       render(width: number): string[] {
-        return measureWidget("queue-preview", () => renderPowerlineQueuePreviewLines(width, theme));
+        return measureWidget("queue-preview", () => renderStatusBarQueuePreviewLines(width, theme));
       },
     }), { placement: "belowEditor" });
 
@@ -3367,25 +3389,25 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           return { consume: true };
         }
 
-        const powerlineShortcutAction = getPowerlineShortcutAction(data);
-        if (!powerlineShortcutAction) {
+        const statusBarShortcutAction = getStatusBarShortcutAction(data);
+        if (!statusBarShortcutAction) {
           return undefined;
         }
 
-        runPowerlineShortcut(ctx, powerlineShortcutAction);
+        runStatusBarShortcut(ctx, statusBarShortcutAction);
         dismissWelcomeForInput(ctx);
         tuiRef?.requestRender();
         return { consume: true };
       })
       : null;
 
-    ctx.ui.setWidget("powerline-top", undefined);
-    ctx.ui.setWidget("powerline-secondary", undefined);
-    ctx.ui.setWidget("powerline-bash-transcript", undefined);
-    ctx.ui.setWidget("powerline-status", undefined);
-    ctx.ui.setWidget("powerline-pending-send", undefined);
-    ctx.ui.setWidget("powerline-queue-preview", undefined);
-    ctx.ui.setWidget("powerline-last-prompt", undefined);
+    ctx.ui.setWidget("status-bar-top", undefined);
+    ctx.ui.setWidget("status-bar-secondary", undefined);
+    ctx.ui.setWidget("status-bar-bash-transcript", undefined);
+    ctx.ui.setWidget("status-bar-status", undefined);
+    ctx.ui.setWidget("status-bar-pending-send", undefined);
+    ctx.ui.setWidget("status-bar-queue-preview", undefined);
+    ctx.ui.setWidget("status-bar-last-prompt", undefined);
 
     let autocompleteFixed = !bashModeSettings.completions;
     const previousEditorFactory = typeof ctx.ui.getEditorComponent === "function" ? ctx.ui.getEditorComponent() : undefined;
@@ -3437,7 +3459,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         },
       });
 
-      let installingPowerlineAutocompleteProvider = false;
+      let installingStatusBarAutocompleteProvider = false;
       // Pi assigns onSubmit after this factory returns and calls it from every submit path, so the delay wraps it here.
       let piSubmit: ((text: string) => unknown) | undefined;
       Object.defineProperty(editor, "onSubmit", {
@@ -3453,7 +3475,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
       const originalSetAutocompleteProvider = editor.setAutocompleteProvider.bind(editor);
       editor.setAutocompleteProvider = (provider: AutocompleteProvider) => {
-        if (installingPowerlineAutocompleteProvider) {
+        if (installingStatusBarAutocompleteProvider) {
           originalSetAutocompleteProvider(provider);
           return;
         }
@@ -3474,13 +3496,13 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
         const bashProvider = new BashAutocompleteProvider();
         const oneOffBashProvider = new OneOffBashAutocompleteProvider();
-        installingPowerlineAutocompleteProvider = true;
+        installingStatusBarAutocompleteProvider = true;
         try {
           editor.installAutocompleteProvider(
             new ModeAwareAutocompleteProvider(defaultProvider, bashProvider, oneOffBashProvider, () => bashModeActive),
           );
         } finally {
-          installingPowerlineAutocompleteProvider = false;
+          installingStatusBarAutocompleteProvider = false;
         }
         return true;
       };
@@ -3494,7 +3516,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       const originalHandleInput = editorPerf.options.enabled
         ? (data: string) => editorPerf.measure("input.base-editor", () => baseHandleInput(data))
         : baseHandleInput;
-      const handlePowerlineEditorInput = (data: string) => {
+      const handleStatusBarEditorInput = (data: string) => {
         lastEditorInputAt = Date.now();
         dismissWelcomeForInput(ctx);
 
@@ -3510,7 +3532,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
         const isSubmit = keybindings.matches(data, "tui.input.submit") && !keybindings.matches(data, "tui.input.newLine");
         const isFollowUpSubmit = keybindings.matches(data, "app.message.followUp");
-        if (!powerlineCompacting && !bashModeActive && isSubmit && typeof ctx.compact === "function") {
+        if (!statusBarCompacting && !bashModeActive && isSubmit && typeof ctx.compact === "function") {
           const editorText = editor.getExpandedText().trim();
           const compactQueuedPrompt = config.queue.compactPromptMode === "queue"
             ? parseCompactQueuedPrompt(editorText)
@@ -3521,7 +3543,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
             if (compactQueuedPrompt) {
               capturePostCompactPrompt(ctx, compactQueuedPrompt);
             }
-            powerlineCompacting = true;
+            statusBarCompacting = true;
             cancelPostCompactionDelivery();
             const generation = sessionGeneration;
             const operation = ++compactionGeneration;
@@ -3529,7 +3551,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
             ctx.compact({
               onError: (error: Error) => {
                 // Preparation can fail before session_before_compact increments the operation.
-                if (generation !== sessionGeneration || compactionGeneration > operation + 1 || !powerlineCompacting) return;
+                if (generation !== sessionGeneration || compactionGeneration > operation + 1 || !statusBarCompacting) return;
                 finishFailedCompaction(ctx, error.message);
                 ctx.ui.notify(error.message, "error");
               },
@@ -3539,7 +3561,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         }
 
         // Native mode leaves mid-compaction submits to Pi, which queues them and sends them when compaction ends.
-        if (powerlineCompacting && config.queue.compactPromptMode === "queue" && !bashModeActive && (isSubmit || isFollowUpSubmit)) {
+        if (statusBarCompacting && config.queue.compactPromptMode === "queue" && !bashModeActive && (isSubmit || isFollowUpSubmit)) {
           const text = editor.getExpandedText().trim();
           if (!text) {
             sendPendingNow();
@@ -3562,9 +3584,9 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           return;
         }
 
-        const powerlineShortcutAction = getPowerlineShortcutAction(data);
-        if (powerlineShortcutAction) {
-          runPowerlineShortcut(ctx, powerlineShortcutAction);
+        const statusBarShortcutAction = getStatusBarShortcutAction(data);
+        if (statusBarShortcutAction) {
+          runStatusBarShortcut(ctx, statusBarShortcutAction);
           return;
         }
 
@@ -3583,16 +3605,16 @@ export default function powerlineFooter(pi: ExtensionAPI) {
       };
       editor.handleInput = editorPerf.options.enabled
         ? (data: string) => {
-            editorPerf.measure("input.total", () => handlePowerlineEditorInput(data));
+            editorPerf.measure("input.total", () => handleStatusBarEditorInput(data));
             const state = Reflect.get(editor, "state");
             const lines = state && typeof state === "object" ? Reflect.get(state, "lines") : null;
             if (Array.isArray(lines)) editorPerf.observeDraft(lines);
           }
-        : handlePowerlineEditorInput;
+        : handleStatusBarEditorInput;
 
       const originalRender = editor.render.bind(editor);
       editor.render = (width: number): string[] => {
-        const renderPowerlineEditor = (): string[] => {
+        const renderStatusBarEditor = (): string[] => {
           if (!editorPerf.options.editorChrome) {
             return editorPerf.options.enabled
               ? editorPerf.measure("editor.render.base", () => originalRender(width))
@@ -3601,11 +3623,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
 
           if (editorPerf.options.fastRender) {
             const fastLines = editorPerf.options.enabled
-              ? editorPerf.measure("editor.render.fast-probe", () => renderFastPowerlineEditor(editor, width, {
+              ? editorPerf.measure("editor.render.fast-probe", () => renderFastStatusBarEditor(editor, width, {
                   bashModeActive,
                   completionsEnabled: bashModeSettings.completions,
                 }))
-              : renderFastPowerlineEditor(editor, width, {
+              : renderFastStatusBarEditor(editor, width, {
                   bashModeActive,
                   completionsEnabled: bashModeSettings.completions,
                 });
@@ -3668,8 +3690,8 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         };
 
         return editorPerf.options.enabled
-          ? editorPerf.measure("editor.render.total", renderPowerlineEditor)
-          : renderPowerlineEditor();
+          ? editorPerf.measure("editor.render.total", renderStatusBarEditor)
+          : renderStatusBarEditor();
       };
 
       return editor;
@@ -3704,12 +3726,12 @@ export default function powerlineFooter(pi: ExtensionAPI) {
           requestStatusRender();
         },
         render(width: number): string[] {
-          return renderPowerlineSecondaryLines(width, theme);
+          return renderStatusBarSecondaryLines(width, theme);
         },
       };
     });
 
-    installPowerlineWidgets(ctx);
+    installStatusBarWidgets(ctx);
   }
 
   function beginWelcomeRequest(ctx: any): AbortController {
@@ -3750,7 +3772,7 @@ export default function powerlineFooter(pi: ExtensionAPI) {
         ctx.ui.setHeader(() => header);
       } catch (error: unknown) {
         if (!request.signal.aborted || error !== request.signal.reason) {
-          console.debug("[powerline-footer] Welcome header failed:", error);
+          console.debug("[pi-status-bar] Welcome header failed:", error);
         }
       }
     }, 0);
@@ -3831,11 +3853,11 @@ export default function powerlineFooter(pi: ExtensionAPI) {
             }),
           },
         ).catch((error: unknown) => {
-          console.debug("[powerline-footer] Welcome overlay failed:", error);
+          console.debug("[pi-status-bar] Welcome overlay failed:", error);
         });
       } catch (error: unknown) {
         if (!request.signal.aborted || error !== request.signal.reason) {
-          console.debug("[powerline-footer] Welcome overlay failed:", error);
+          console.debug("[pi-status-bar] Welcome overlay failed:", error);
         }
       }
     }, 100);

@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, normalizeExtensionStatusValue, parsePowerlineConfig, mergeSegmentOptions, mergeSegmentsWithCustomItems, nextPowerlineSettingWithOptions, nextPowerlineSettingWithPreset, normalizeCompactExtensionStatus } from "../powerline-config.ts";
+import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, normalizeExtensionStatusValue, parseStatusBarConfig, mergeSegmentOptions, mergeSegmentsWithCustomItems, nextStatusBarSettingWithOptions, nextStatusBarSettingWithPreset, normalizeCompactExtensionStatus } from "../status-bar-config.ts";
 import { getSeparator } from "../separators.ts";
 import { PRESETS } from "../presets.ts";
 
-test("fixed custom preset is removed in favor of powerline.layout", () => {
+test("fixed custom preset is removed in favor of statusBar.layout", () => {
   assert.equal("custom" in PRESETS, false);
 });
 
-test("parsePowerlineConfig supports object config with custom items", () => {
-  const config = parsePowerlineConfig(
+test("parseStatusBarConfig supports object config with custom items", () => {
+  const config = parseStatusBarConfig(
     {
       preset: "compact",
       customItems: [
@@ -45,8 +45,8 @@ test("parsePowerlineConfig supports object config with custom items", () => {
   assert.deepEqual(config.queue, { compactPromptMode: "queue" });
 });
 
-test("parsePowerlineConfig accepts self-colored custom items", () => {
-  const config = parsePowerlineConfig({ customItems: [{ id: "usage", color: "warning", selfColorize: true }] }, ["default"]);
+test("parseStatusBarConfig accepts self-colored custom items", () => {
+  const config = parseStatusBarConfig({ customItems: [{ id: "usage", color: "warning", selfColorize: true }] }, ["default"]);
 
   assert.deepEqual(config.customItems, [{
     id: "usage",
@@ -60,8 +60,8 @@ test("parsePowerlineConfig accepts self-colored custom items", () => {
   }]);
 });
 
-test("parsePowerlineConfig supports disabled segments", () => {
-  const config = parsePowerlineConfig(
+test("parseStatusBarConfig supports disabled segments", () => {
+  const config = parseStatusBarConfig(
     {
       preset: "default",
       customItems: [{ id: "ci" }],
@@ -83,8 +83,8 @@ test("parsePowerlineConfig supports disabled segments", () => {
   assert.deepEqual(config.invalidDisabledSegments, ["unknown", "custom:missing", "123"]);
 });
 
-test("parsePowerlineConfig supports partial explicit layout rows", () => {
-  const config = parsePowerlineConfig(
+test("parseStatusBarConfig supports partial explicit layout rows", () => {
+  const config = parseStatusBarConfig(
     {
       preset: "default",
       customItems: [{ id: "ci" }],
@@ -105,8 +105,8 @@ test("parsePowerlineConfig supports partial explicit layout rows", () => {
   assert.deepEqual(config.invalidLayoutSegments, ["left:unknown", "left:123", "right:model"]);
 });
 
-test("parsePowerlineConfig preserves reporter layout groups", () => {
-  const config = parsePowerlineConfig(
+test("parseStatusBarConfig preserves reporter layout groups", () => {
+  const config = parseStatusBarConfig(
     {
       preset: "default",
       layout: {
@@ -137,12 +137,12 @@ test("parsePowerlineConfig preserves reporter layout groups", () => {
   );
 });
 
-test("parsePowerlineConfig supports separator overrides", () => {
-  const config = parsePowerlineConfig(
+test("parseStatusBarConfig supports separator overrides", () => {
+  const config = parseStatusBarConfig(
     { preset: "default", separator: " chevron " },
     ["default", "compact"],
   );
-  const invalid = parsePowerlineConfig(
+  const invalid = parseStatusBarConfig(
     { preset: "default", separator: "sparkle" },
     ["default", "compact"],
   );
@@ -171,12 +171,12 @@ for (const [style, glyph] of [["pipe", "|"], ["slash", "/"]] as const) {
   });
 }
 
-test("parsePowerlineConfig validates primary powerline placement", () => {
-  const above = parsePowerlineConfig(
+test("parseStatusBarConfig validates primary statusBar placement", () => {
+  const above = parseStatusBarConfig(
     { preset: "compact", placement: "above" },
     ["default", "compact"],
   );
-  const invalid = parsePowerlineConfig(
+  const invalid = parseStatusBarConfig(
     { preset: "compact", placement: "sideways" },
     ["default", "compact"],
   );
@@ -187,31 +187,31 @@ test("parsePowerlineConfig validates primary powerline placement", () => {
   assert.equal(invalid.invalidPlacement, "sideways");
 });
 
-test("parsePowerlineConfig validates outer padding without coercion", () => {
+test("parseStatusBarConfig validates outer padding without coercion", () => {
   for (const padding of [0, 1, 2, 8]) {
-    assert.equal(parsePowerlineConfig({ padding }, ["default"]).padding, padding);
+    assert.equal(parseStatusBarConfig({ padding }, ["default"]).padding, padding);
   }
   for (const padding of [undefined, null, -1, 9, 1.5, NaN, Infinity, -Infinity, "0", true, [], {}]) {
-    assert.equal(parsePowerlineConfig({ padding }, ["default"]).padding, 1);
+    assert.equal(parseStatusBarConfig({ padding }, ["default"]).padding, 1);
   }
   for (const value of [undefined, null, {}, "compact"]) {
-    assert.equal(parsePowerlineConfig(value, ["default", "compact"]).padding, 1);
+    assert.equal(parseStatusBarConfig(value, ["default", "compact"]).padding, 1);
   }
 });
 
-test("parsePowerlineConfig validates git status refresh TTL without coercion", () => {
+test("parseStatusBarConfig validates git status refresh TTL without coercion", () => {
   for (const ttl of [0, 1, 10_000]) {
-    assert.equal(parsePowerlineConfig({ git: { statusTtlMs: ttl } }, ["default"]).segmentOptions.git?.statusTtlMs, ttl);
+    assert.equal(parseStatusBarConfig({ git: { statusTtlMs: ttl } }, ["default"]).segmentOptions.git?.statusTtlMs, ttl);
   }
   for (const invalid of [undefined, null, -1, NaN, Infinity, -Infinity, "1000", true, [], {}]) {
-    assert.deepEqual(parsePowerlineConfig({ git: { statusTtlMs: invalid } }, ["default"]).segmentOptions, { git: {} });
+    assert.deepEqual(parseStatusBarConfig({ git: { statusTtlMs: invalid } }, ["default"]).segmentOptions, { git: {} });
   }
 });
 
-test("parsePowerlineConfig validates secondary overflow mode", () => {
-  const unset = parsePowerlineConfig({}, ["default"]);
-  const wrap = parsePowerlineConfig({ secondaryOverflow: " Wrap " }, ["default"]);
-  const invalid = parsePowerlineConfig({ secondaryOverflow: "scroll" }, ["default"]);
+test("parseStatusBarConfig validates secondary overflow mode", () => {
+  const unset = parseStatusBarConfig({}, ["default"]);
+  const wrap = parseStatusBarConfig({ secondaryOverflow: " Wrap " }, ["default"]);
+  const invalid = parseStatusBarConfig({ secondaryOverflow: "scroll" }, ["default"]);
 
   assert.equal(unset.secondaryOverflow, "drop");
   assert.equal(unset.invalidSecondaryOverflow, null);
@@ -221,30 +221,30 @@ test("parsePowerlineConfig validates secondary overflow mode", () => {
   assert.equal(invalid.invalidSecondaryOverflow, "scroll");
 });
 
-test("parsePowerlineConfig validates working indicator placement", () => {
-  const unset = parsePowerlineConfig({}, ["default"]);
-  const above = parsePowerlineConfig({ workingIndicatorPlacement: " Above-Powerline " }, ["default"]);
-  const invalid = parsePowerlineConfig({ workingIndicatorPlacement: "below" }, ["default"]);
+test("parseStatusBarConfig validates working indicator placement", () => {
+  const unset = parseStatusBarConfig({}, ["default"]);
+  const above = parseStatusBarConfig({ workingIndicatorPlacement: " Above-Status-Bar " }, ["default"]);
+  const invalid = parseStatusBarConfig({ workingIndicatorPlacement: "below" }, ["default"]);
 
   assert.equal(unset.workingIndicatorPlacement, "editor-border");
   assert.equal(unset.invalidWorkingIndicatorPlacement, null);
-  assert.equal(above.workingIndicatorPlacement, "above-powerline");
+  assert.equal(above.workingIndicatorPlacement, "above-status-bar");
   assert.equal(above.invalidWorkingIndicatorPlacement, null);
   assert.equal(invalid.workingIndicatorPlacement, "editor-border");
   assert.equal(invalid.invalidWorkingIndicatorPlacement, "below");
 });
 
-test("parsePowerlineConfig supports queue compact prompt mode", () => {
-  const defaultConfig = parsePowerlineConfig({}, ["default", "compact"]);
-  const native = parsePowerlineConfig(
+test("parseStatusBarConfig supports queue compact prompt mode", () => {
+  const defaultConfig = parseStatusBarConfig({}, ["default", "compact"]);
+  const native = parseStatusBarConfig(
     { queue: { compactPromptMode: "native" } },
     ["default", "compact"],
   );
-  const invalid = parsePowerlineConfig(
+  const invalid = parseStatusBarConfig(
     { queue: { compactPromptMode: "passthrough" } },
     ["default", "compact"],
   );
-  const shorthand = parsePowerlineConfig("compact", ["default", "compact"]);
+  const shorthand = parseStatusBarConfig("compact", ["default", "compact"]);
 
   assert.deepEqual(defaultConfig.queue, { compactPromptMode: "queue" });
   assert.deepEqual(native.queue, { compactPromptMode: "native" });
@@ -252,20 +252,20 @@ test("parsePowerlineConfig supports queue compact prompt mode", () => {
   assert.deepEqual(shorthand.queue, { compactPromptMode: "queue" });
 });
 
-test("parsePowerlineConfig supports welcome and legacy sharp-S settings", () => {
-  const config = parsePowerlineConfig(
+test("parseStatusBarConfig supports welcome and legacy sharp-S settings", () => {
+  const config = parseStatusBarConfig(
     { preset: "compact", welcome: false, stashSharpSShortcut: true },
     ["default", "compact"],
   );
-  const shorthand = parsePowerlineConfig("compact", ["default", "compact"]);
+  const shorthand = parseStatusBarConfig("compact", ["default", "compact"]);
 
   assert.equal(config.welcome, false);
   assert.equal(config.stashSharpSShortcut, true);
   assert.equal(shorthand.welcome, true);
   assert.equal(shorthand.stashSharpSShortcut, false);
 });
-test("parsePowerlineConfig extracts supported segment options", () => {
-  const config = parsePowerlineConfig(
+test("parseStatusBarConfig extracts supported segment options", () => {
+  const config = parseStatusBarConfig(
     {
       preset: "default",
       model: { showThinkingLevel: true, display: "qualified" },
@@ -277,7 +277,7 @@ test("parsePowerlineConfig extracts supported segment options", () => {
     },
     ["default", "compact"],
   );
-  const invalidCurrency = parsePowerlineConfig(
+  const invalidCurrency = parseStatusBarConfig(
     { cost: { currency: "BTC" } },
     ["default", "compact"],
   );
@@ -293,9 +293,9 @@ test("parsePowerlineConfig extracts supported segment options", () => {
   assert.deepEqual(invalidCurrency.segmentOptions, { cost: {} });
 });
 
-test("parsePowerlineConfig accepts working-vibe theme colors and hex colors", () => {
-  const semantic = parsePowerlineConfig({ workingVibes: { color: "warning" } }, ["default"]);
-  const hex = parsePowerlineConfig({ workingVibes: { color: "#89d281" } }, ["default"]);
+test("parseStatusBarConfig accepts working-vibe theme colors and hex colors", () => {
+  const semantic = parseStatusBarConfig({ workingVibes: { color: "warning" } }, ["default"]);
+  const hex = parseStatusBarConfig({ workingVibes: { color: "#89d281" } }, ["default"]);
 
   assert.deepEqual(semantic.workingVibes, { color: "warning" });
   assert.deepEqual(hex.workingVibes, { color: "#89d281" });
@@ -386,24 +386,24 @@ test("mergeSegmentsWithCustomItems applies partial layout rows before disabled f
   assert.deepEqual(merged.secondarySegments, []);
 });
 
-test("nextPowerlineSettingWithPreset preserves object settings", () => {
-  const updated = nextPowerlineSettingWithPreset({ preset: "default", customItems: [{ id: "ci" }] }, "compact");
+test("nextStatusBarSettingWithPreset preserves object settings", () => {
+  const updated = nextStatusBarSettingWithPreset({ preset: "default", customItems: [{ id: "ci" }] }, "compact");
   if (typeof updated !== "object" || updated === null || Array.isArray(updated)) {
-    assert.fail("expected an object powerline setting");
+    assert.fail("expected an object statusBar setting");
   }
   if (!("preset" in updated)) {
-    assert.fail("expected preset to be preserved on the updated powerline setting");
+    assert.fail("expected preset to be preserved on the updated statusBar setting");
   }
   if (!("customItems" in updated)) {
-    assert.fail("expected customItems to be preserved on the updated powerline setting");
+    assert.fail("expected customItems to be preserved on the updated statusBar setting");
   }
 
   assert.equal(updated.preset, "compact");
   assert.deepEqual(updated.customItems, [{ id: "ci" }]);
 });
 
-test("nextPowerlineSettingWithOptions preserves object settings", () => {
-  const updated = nextPowerlineSettingWithOptions(
+test("nextStatusBarSettingWithOptions preserves object settings", () => {
+  const updated = nextStatusBarSettingWithOptions(
     { preset: "default", customItems: [{ id: "ci" }] },
     { placement: "below" },
     "compact",
@@ -412,8 +412,8 @@ test("nextPowerlineSettingWithOptions preserves object settings", () => {
   assert.deepEqual(updated, { preset: "default", customItems: [{ id: "ci" }], placement: "below" });
 });
 
-test("nextPowerlineSettingWithOptions converts string presets to object settings", () => {
-  assert.deepEqual(nextPowerlineSettingWithOptions("compact", { placement: "below" }, "compact"), {
+test("nextStatusBarSettingWithOptions converts string presets to object settings", () => {
+  assert.deepEqual(nextStatusBarSettingWithOptions("compact", { placement: "below" }, "compact"), {
     preset: "compact",
     placement: "below",
   });
@@ -430,7 +430,7 @@ test("collectHiddenExtensionStatusKeys includes default custom status keys", () 
 });
 
 test("hiddenExtensionStatusKeys hides keys without declaring custom items", () => {
-  const config = parsePowerlineConfig({ hiddenExtensionStatusKeys: [" mcp ", "lsp", "mcp", 42, ""] }, ["default"]);
+  const config = parseStatusBarConfig({ hiddenExtensionStatusKeys: [" mcp ", "lsp", "mcp", 42, ""] }, ["default"]);
   assert.deepEqual(config.hiddenExtensionStatusKeys, ["mcp", "lsp"]);
 
   const hidden = collectHiddenExtensionStatusKeys([], config.hiddenExtensionStatusKeys);
@@ -440,7 +440,7 @@ test("hiddenExtensionStatusKeys hides keys without declaring custom items", () =
 });
 
 test("hiddenExtensionStatusKeys defaults to empty for invalid values", () => {
-  assert.deepEqual(parsePowerlineConfig({ hiddenExtensionStatusKeys: "mcp" }, ["default"]).hiddenExtensionStatusKeys, []);
+  assert.deepEqual(parseStatusBarConfig({ hiddenExtensionStatusKeys: "mcp" }, ["default"]).hiddenExtensionStatusKeys, []);
 });
 
 test("normalizeCompactExtensionStatus strips baked-in trailing separators", () => {

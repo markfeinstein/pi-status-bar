@@ -9,11 +9,11 @@ import { getGitStatus, waitForGitUpdates } from "../git-status.ts";
 // Minimal pi harness: register the real extension, then dispatch events by name.
 // Mirrors the readiness harness in post-compaction-queue.test.ts.
 async function toolResultHarness(t: test.TestContext) {
-  const root = mkdtempSync(join(tmpdir(), "powerline-tool-result-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-tool-result-"));
   const previous = process.env.PI_CODING_AGENT_DIR;
   process.env.PI_CODING_AGENT_DIR = root;
-  writeFileSync(join(root, "settings.json"), JSON.stringify({ powerline: { welcome: false } }));
-  const { default: powerline } = await import("../index.ts");
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: { welcome: false } }));
+  const { default: statusBar } = await import("../index.ts");
   const handlers = new Map<string, (event: unknown, ctx: unknown) => Promise<void> | void>();
   const ctx = {
     cwd: root,
@@ -22,7 +22,7 @@ async function toolResultHarness(t: test.TestContext) {
     sessionManager: { getSessionId: () => "tool-result", getBranch: () => [] },
     ui: { notify() {}, setWorkingMessage() {}, setWidget() {}, setHeader() {} },
   };
-  powerline({
+  statusBar({
     on: (name: string, handler: (event: unknown, ctx: unknown) => Promise<void> | void) => handlers.set(name, handler),
     registerCommand() {},
   });
@@ -41,7 +41,7 @@ async function toolResultHarness(t: test.TestContext) {
 
 test("bash tool results invalidate the git status cache", async (t) => {
   const { emit } = await toolResultHarness(t);
-  const cwd = mkdtempSync(join(tmpdir(), "powerline-bash-invalidation-"));
+  const cwd = mkdtempSync(join(tmpdir(), "status-bar-bash-invalidation-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
   git("init", "-q", "-b", "main");

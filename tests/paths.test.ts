@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { getAgentDir, getAgentPath, getAgentSessionDirs, normalizeAgentDirPath } from "../paths.ts";
 
 function withTemporaryPathEnv(run: (home: string, agentDir: string) => void): void {
-  const root = mkdtempSync(join(tmpdir(), "powerline-paths-"));
+  const root = mkdtempSync(join(tmpdir(), "status-bar-paths-"));
   const home = join(root, "home");
   const agentDir = join(root, "custom-agent");
   const originalHome = process.env.HOME;

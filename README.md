@@ -1,33 +1,29 @@
-<p>
-  <img src="banner.png" alt="pi-status-bar" width="1100">
-</p>
-
 # pi-status-bar
 
 An independent fork of [Nico Bailon's pi-powerline-footer](https://github.com/nicobailon/pi-powerline-footer).
 
 Customizes the default [pi](https://github.com/badlogic/pi-mono) editor with a powerline-style status bar, welcome overlay, and AI-generated "vibes" for loading messages. Inspired by [Powerlevel10k](https://github.com/romkatv/powerlevel10k) and [oh-my-pi](https://github.com/can1357/oh-my-pi).
 
-<img width="1261" height="817" alt="Example powerline UI" src="https://github.com/user-attachments/assets/4cc43320-3fb8-4503-b857-69dffa7028f2" />
+<img width="1261" height="817" alt="Example status bar UI" src="https://github.com/user-attachments/assets/4cc43320-3fb8-4503-b857-69dffa7028f2" />
 
 
 ## Features
 
-**Editor stash** — Press `Alt+S` to save your editor content and clear the editor, type a quick prompt, then press `Alt+S` again with an empty editor to restore the stash. Toggles between stash, pop, and update-existing-stash. A `stash` indicator appears in the powerline bar while text is stashed.
+**Editor stash** — Press `Alt+S` to save your editor content and clear the editor, type a quick prompt, then press `Alt+S` again with an empty editor to restore the stash. Toggles between stash, pop, and update-existing-stash. A `stash` indicator appears in the status bar while text is stashed.
 
 **Delayed send** — Optionally hold each prompt for a few seconds before it is sent, so you can press `Esc` to pull it back into the editor without spending tokens. Off by default; see [Delayed send](#delayed-send).
 
-**Powerline Queue** — Messages typed during compaction are held by Powerline and delivered after successful compaction instead of disappearing into Pi's native queue. `/queue` provides a file-backed queue for aliases, retries, clears, and manual delivery. Active queued and blocked counts appear in the `queue` segment only when there is something to show.
+**Pi Status Bar Queue** — Messages typed during compaction are held by Pi Status Bar and delivered after successful compaction instead of disappearing into Pi's native queue. `/queue` provides a file-backed queue for aliases, retries, clears, and manual delivery. Active queued and blocked counts appear in the `queue` segment only when there is something to show.
 
 **Working Vibes** — AI-generated themed loading messages. Set `/vibe star trek` and your "Working..." becomes "Running diagnostics..." or "Engaging warp drive...". Supports any theme: pirate, zen, noir, cowboy, etc.
 
-**Welcome overlay** — Branded splash screen shown as centered overlay on startup. Shows gradient logo, model info, keyboard tips, detected AGENTS.md files, effective loaded skills and prompt templates, an approximate initial system-prompt token count, and recent sessions. Auto-dismisses after 30 seconds or on any key press. Set `powerline.welcome` to `false` to disable it while keeping the footer enabled.
+**Welcome overlay** — Branded splash screen shown as centered overlay on startup. Shows gradient logo, model info, keyboard tips, detected AGENTS.md files, effective loaded skills and prompt templates, an approximate initial system-prompt token count, and recent sessions. Auto-dismisses after 30 seconds or on any key press. Set `statusBar.welcome` to `false` to disable it while keeping the footer enabled.
 
-**Powerline placement** — The primary Powerline row can be shown above or below the editor.
+**Pi Status Bar placement** — The primary Pi Status Bar row can be shown above or below the editor.
 
 **Rounded pill layout** — Render individual or grouped segments as truecolor capsules with Nerd Font half-circle caps, per-segment backgrounds, optional foreground overrides, bold text, and responsive trimming of grouped content before overflow is dropped.
 
-**Native Pi layout** — Pi owns fixed input, feed scrolling, selection, and terminal behavior; this extension supplies powerline widgets and the custom bash/stash/editor integrations.
+**Native Pi layout** — Pi owns fixed input, feed scrolling, selection, and terminal behavior; this extension supplies status bar widgets and the custom bash/stash/editor integrations.
 
 **Live thinking level indicator** — Shows current thinking level (`🧠 off`, `🧠 med`, etc.) with per-level colors. High, xhigh, and max levels use a rainbow effect inspired by Claude Code's ultrathink.
 
@@ -51,15 +47,17 @@ Install this fork from GitHub (the npm package named `pi-status-bar` is a differ
 pi install git:github.com/markfeinstein/pi-status-bar
 ```
 
-If you already use `pi-powerline-footer`, replace its package source rather than loading both. Existing `powerline` settings, `/powerline` commands, and agent-directory files still work. Restart Pi to activate.
+If you already use `pi-powerline-footer`, replace its package source rather than loading both. Restart Pi to activate.
+
+**Upgrading from the old name:** Use `/status-bar` and `/status-bar-perf`; the old commands are not registered. Settings now use `statusBar` and `statusBarShortcuts`, and environment variables start with `PI_STATUS_BAR_` instead of `POWERLINE_`. The extension still reads the old settings keys and theme path as fallbacks. If the new `pi-status-bar/` state directory does not exist yet, it moves the old `powerline-footer/` directory so queued prompts and history carry over.
 
 ## Usage
 
-Activates automatically. Toggle with `/powerline`, switch presets with `/powerline <name>`, and move the primary row with `/powerline placement above|below|toggle`.
+Activates automatically. Toggle with `/status-bar`, switch presets with `/status-bar <name>`, and move the primary row with `/status-bar placement above|below|toggle`.
 
 Use `/cd <path>` to continue the current conversation from another working directory. It supports relative paths, absolute paths, `~`, `~/...`, and directory completions. With no argument, `/cd` prints the current Pi session directory. The command switches into a cwd-updated session file so Pi tools and the footer path segment agree after the change.
 
-Powerline Queue commands:
+Pi Status Bar Queue commands:
 
 - `/compact <text>` — compact now and queue `<text>` as the next prompt after successful compaction by default
 - `/queue` — open the queued-prompt picker
@@ -68,13 +66,13 @@ Powerline Queue commands:
 - `/queue clear <id|all>` — clear queued prompts
 - `/queue target <id> @name|global|current` — retarget a queued prompt
 
-Queued data is stored under the Pi agent directory in `powerline-footer/inbox.jsonl` and `powerline-footer/projects.json`. `inbox.jsonl` is a stable read surface for orchestrators and helper agents; each line is a queue item with `id`, `text`, `createdAt`, `updatedAt`, `source`, `target`, `intent`, `status`, and optional `error`. Writes should still go through Powerline commands or the store so locking and atomic writes are preserved.
+Queued data is stored under the Pi agent directory in `pi-status-bar/inbox.jsonl` and `pi-status-bar/projects.json`. `inbox.jsonl` is a stable read surface for orchestrators and helper agents; each line is a queue item with `id`, `text`, `createdAt`, `updatedAt`, `source`, `target`, `intent`, `status`, and optional `error`. Writes should still go through Pi Status Bar commands or the store so locking and atomic writes are preserved.
 
-Set `powerline.queue.compactPromptMode` to `"native"` if you want `/compact <text>` to pass `<text>` through to Pi as custom compaction instructions instead of using Powerline's post-compaction queue shorthand:
+Set `statusBar.queue.compactPromptMode` to `"native"` if you want `/compact <text>` to pass `<text>` through to Pi as custom compaction instructions instead of using Pi Status Bar's post-compaction queue shorthand:
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "queue": {
       "compactPromptMode": "native"
     }
@@ -82,18 +80,18 @@ Set `powerline.queue.compactPromptMode` to `"native"` if you want `/compact <tex
 }
 ```
 
-In `"native"` mode, messages you send while a compaction is running also go to Pi's own queue, which sends them when compaction ends, including when it fails. The default mode is `"queue"`, which holds them in Powerline's post-compaction queue as before.
+In `"native"` mode, messages you send while a compaction is running also go to Pi's own queue, which sends them when compaction ends, including when it fails. The default mode is `"queue"`, which holds them in Pi Status Bar's post-compaction queue as before.
 
-- `/powerline placement below` — put the primary status bar below the editor (the default)
-- `/powerline placement above` — move it above the editor
-- `/powerline placement toggle` — switch between above and below
+- `/status-bar placement below` — put the primary status bar below the editor (the default)
+- `/status-bar placement above` — move it above the editor
+- `/status-bar placement toggle` — switch between above and below
 
 You can also set it in the agent settings file (`~/.pi/agent/settings.json` by default, or under `PI_CODING_AGENT_DIR`) or project-local `.pi/settings.json`:
 
 ```json
 {
   "showLastPrompt": true,
-  "powerline": {
+  "statusBar": {
     "preset": "default",
     "placement": "below",
     "welcome": true
@@ -111,29 +109,29 @@ You can also set it in the agent settings file (`~/.pi/agent/settings.json` by d
 | `nerd` | Maximum detail for Nerd Font users |
 | `ascii` | Safe for any terminal |
 
-**Environment:** `POWERLINE_NERD_FONTS=1` to force Nerd Fonts, `=0` for ASCII.
+**Environment:** `PI_STATUS_BAR_NERD_FONTS=1` to force Nerd Fonts, `=0` for ASCII.
 
-For typing diagnostics, start Pi with `POWERLINE_DEBUG_PERF=1`, reproduce the slow editor case, then run `/powerline-perf`. Use `/powerline-perf reset` before a focused run. Profiling is off by default. While it is enabled, these A/B flags can disable one render seam before `/reload`:
+For typing diagnostics, start Pi with `PI_STATUS_BAR_DEBUG_PERF=1`, reproduce the slow editor case, then run `/status-bar-perf`. Use `/status-bar-perf reset` before a focused run. Profiling is off by default. While it is enabled, these A/B flags can disable one render seam before `/reload`:
 
-- `POWERLINE_PERF_FAST_RENDER=0`
-- `POWERLINE_PERF_EDITOR_CHROME=0`
-- `POWERLINE_PERF_WIDGETS=0`
-- `POWERLINE_PERF_BASH_WIDGETS=0`
-- `POWERLINE_PERF_LAST_PROMPT=0`
+- `PI_STATUS_BAR_PERF_FAST_RENDER=0`
+- `PI_STATUS_BAR_PERF_EDITOR_CHROME=0`
+- `PI_STATUS_BAR_PERF_WIDGETS=0`
+- `PI_STATUS_BAR_PERF_BASH_WIDGETS=0`
+- `PI_STATUS_BAR_PERF_LAST_PROMPT=0`
 
-Preset selection is saved under `powerline` in the agent settings file and restored on startup.
-Run `/powerline default` to switch back to the default preset. No `powerline` settings or theme file are required to get its layout, grouped pills, terminal colors, or Nerd Font branch icon (`󰘬`). Explicit settings still override these defaults.
+Preset selection is saved under `statusBar` in the agent settings file and restored on startup.
+Run `/status-bar default` to switch back to the default preset. No `statusBar` settings or theme file are required to get its layout, grouped pills, terminal colors, or Nerd Font branch icon (`󰘬`). Explicit settings still override these defaults.
 
 ### Custom items from extension statuses
 
-You can promote any extension status key into its own dedicated powerline item. This gives you a general way to register your own status items without changing this extension.
+You can promote any extension status key into its own dedicated status bar item. This gives you a general way to register your own status items without changing this extension.
 
 1. Any extension can publish status text through `ctx.ui.setStatus("my-key", "...value...")`.
-2. Configure `powerline.customItems` to place those keys on the left, right, or secondary row.
+2. Configure `statusBar.customItems` to place those keys on the left, right, or secondary row.
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "preset": "default",
     "customItems": [
       {
@@ -168,18 +166,18 @@ You can promote any extension status key into its own dedicated powerline item. 
 To hide an extension's status without giving it its own item, list its key in `hiddenExtensionStatusKeys`:
 
 ```json
-{ "powerline": { "hiddenExtensionStatusKeys": ["mcp", "pi-lens-lsp"] } }
+{ "statusBar": { "hiddenExtensionStatusKeys": ["mcp", "pi-lens-lsp"] } }
 ```
 
-If you still prefer the older string preset config shape, `"powerline": "default"` continues to work. String preset shorthand keeps `welcome` enabled and uses the default shortcut/cost/model display settings.
+If you still prefer the older string preset config shape, `"statusBar": "default"` continues to work. String preset shorthand keeps `welcome` enabled and uses the default shortcut/cost/model display settings.
 
 ### Disabling segments
 
-Set `powerline.disabledSegments` to hide built-in or configured custom segments from the active preset:
+Set `statusBar.disabledSegments` to hide built-in or configured custom segments from the active preset:
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "preset": "default",
     "disabledSegments": ["cost", "extension_statuses", "custom:ci"]
   }
@@ -190,11 +188,11 @@ Built-in names are listed under Segments below. Custom items use `custom:<id>`. 
 
 ### Custom layout
 
-Use `powerline.layout` to override segment order and grouping while keeping the selected preset’s colors and segment options. Set `powerline.separator` when you want a separator style independent of the preset:
+Use `statusBar.layout` to override segment order and grouping while keeping the selected preset’s colors and segment options. Set `statusBar.separator` when you want a separator style independent of the preset:
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "preset": "default",
     "separator": "chevron",
     "layout": {
@@ -224,18 +222,18 @@ The compact counters in the example layout mean:
 | `cache_read` | Prompt-cache usage. With `session-request`, it shows the whole-session hit rate and the latest request's hit rate (`last`). |
 | `context_pct` | Current branch context used versus the model's context window. The `full` format adds the percentage; `tokens` omits it. |
 | `cost` | Reported model cost in the selected currency; `reported-cost` shows `$0.00` for a subscription with no reported charge. |
-| `queue` | Powerline prompts waiting to send, plus prompts blocked behind compaction when applicable. |
+| `queue` | Pi Status Bar prompts waiting to send, plus prompts blocked behind compaction when applicable. |
 | `time_spent` | Elapsed time for the current agent turn, from prompt submission until Pi finishes. In the bundled configuration it appears as `#turn time` beside Pi's Working/Waiting indicator above the input and remains visible for 10 seconds after completion. |
 
 Token and cost totals include usage recorded across the session's billed work; context usage describes the active branch. The cache rate counts cache reads against input plus cache reads and writes.
 
 ### Pill layout
 
-The `default` preset uses bold, grouped pills and enables Nerd Fonts. Set `powerline.pills` to `false` for ordinary separators, or to `true` to enable pills on other presets. Explicit `pillColors`, `pillTextColors`, and `pillGroups` replace the preset's maps or groups; use `{}` or `[]` to clear them. An explicit `POWERLINE_NERD_FONTS=0|1` environment value still overrides the setting for one terminal.
+The `default` preset uses bold, grouped pills and enables Nerd Fonts. Set `statusBar.pills` to `false` for ordinary separators, or to `true` to enable pills on other presets. Explicit `pillColors`, `pillTextColors`, and `pillGroups` replace the preset's maps or groups; use `{}` or `[]` to clear them. An explicit `PI_STATUS_BAR_NERD_FONTS=0|1` environment value still overrides the setting for one terminal.
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "placement": "below",
     "pills": true,
     "nerdFonts": true,
@@ -283,15 +281,15 @@ The `default` preset uses bold, grouped pills and enables Nerd Fonts. Set `power
 }
 ```
 
-Pill colors accept `#RRGGBB`, `ansi:0` through `ansi:15`, and named terminal slots. The names are `terminal:background`, `terminal:foreground`, the eight standard colors (`terminal:black` through `terminal:white`), and their `terminal:bright-*` variants. Named palette colors resolve through the terminal's active 16-color palette, so changing terminal themes updates the pills without rewriting Powerline settings. Using `terminal:background` as pill text ink renders with reverse video, putting the terminal's own base color over the selected palette background without copying its RGB value. A fallback `terminal:background` pill is transparent and omits rounded caps.
+Pill colors accept `#RRGGBB`, `ansi:0` through `ansi:15`, and named terminal slots. The names are `terminal:background`, `terminal:foreground`, the eight standard colors (`terminal:black` through `terminal:white`), and their `terminal:bright-*` variants. Named palette colors resolve through the terminal's active 16-color palette, so changing terminal themes updates the pills without rewriting Pi Status Bar settings. Using `terminal:background` as pill text ink renders with reverse video, putting the terminal's own base color over the selected palette background without copying its RGB value. A fallback `terminal:background` pill is transparent and omits rounded caps.
 
-`POWERLINE_PILL_FOREGROUND` may provide a validated process-local `pillForeground` override. The older `default` foreground remains an alias for the terminal-default foreground. `pillBackground` is the fallback background. `pillColors` and `pillTextColors` provide per-segment background and text overrides; `pillForeground` supplies the default text foreground. The Git segment first checks the state-aware `gitClean` or `gitDirty` key and falls back to `git` for pill backgrounds, text, and icon overrides, allowing clean and modified repositories to use distinct contrast rules. `pillIconForeground` and `pillIconColors` independently color a segment's leading icon token when that segment also has a configured text foreground. When no icon override is configured, the icon inherits the segment text foreground. Adjacent visible segments listed in the same `pillGroups` entry share one capsule and stay together during responsive overflow. `bold` affects pill text and icons. When `alwaysShowTokens` is true, token input/output and cache segments remain visible at zero.
+`PI_STATUS_BAR_PILL_FOREGROUND` may provide a validated process-local `pillForeground` override. The older `default` foreground remains an alias for the terminal-default foreground. `pillBackground` is the fallback background. `pillColors` and `pillTextColors` provide per-segment background and text overrides; `pillForeground` supplies the default text foreground. The Git segment first checks the state-aware `gitClean` or `gitDirty` key and falls back to `git` for pill backgrounds, text, and icon overrides, allowing clean and modified repositories to use distinct contrast rules. `pillIconForeground` and `pillIconColors` independently color a segment's leading icon token when that segment also has a configured text foreground. When no icon override is configured, the icon inherits the segment text foreground. Adjacent visible segments listed in the same `pillGroups` entry share one capsule and stay together during responsive overflow. `bold` affects pill text and icons. When `alwaysShowTokens` is true, token input/output and cache segments remain visible at zero.
 
-Set `powerline.padding` to an integer from `0` to `8` to control the outer spaces on each edge of every primary and secondary bar row (including wrapped rows). The default is `1`, preserving the existing layout; malformed or out-of-range values fall back to `1`. Use `0` for a flush-left bar:
+Set `statusBar.padding` to an integer from `0` to `8` to control the outer spaces on each edge of every primary and secondary bar row (including wrapped rows). The default is `1`, preserving the existing layout; malformed or out-of-range values fall back to `1`. Use `0` for a flush-left bar:
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "padding": 0
   }
 }
@@ -299,14 +297,14 @@ Set `powerline.padding` to an integer from `0` to `8` to control the outer space
 
 Padding does not change segment-internal spacing, separators, or editor, transcript, and queue-preview spacing. String preset shorthand keeps the default padding of `1`.
 
-By default, segments that don't fit on the primary bar are dropped. Set `"secondaryOverflow": "wrap"` in `powerline` to continue them on extra lines below instead. A single segment wider than the terminal is still hidden. The default is `"drop"`.
+By default, segments that don't fit on the primary bar are dropped. Set `"secondaryOverflow": "wrap"` in `statusBar` to continue them on extra lines below instead. A single segment wider than the terminal is still hidden. The default is `"drop"`.
 
-Pi's working, compaction, summarization, and retry indicators appear in the editor's top border by default. Set `"workingIndicatorPlacement": "above-powerline"` to show them on Pi's separate status row above the Powerline bar and editor instead. Working Vibes messages follow the same placement. The default is `"editor-border"`. When the default embedded border is active, `time_spent` can share that row as a compact elapsed-session timer.
+Pi's working, compaction, summarization, and retry indicators appear in the editor's top border by default. Set `"workingIndicatorPlacement": "above-status-bar"` to show them on Pi's separate status row above the Pi Status Bar bar and editor instead. Working Vibes messages follow the same placement. The default is `"editor-border"`. When the default embedded border is active, `time_spent` can share that row as a compact elapsed-session timer.
 
 ```json
 {
-  "powerline": {
-    "workingIndicatorPlacement": "above-powerline"
+  "statusBar": {
+    "workingIndicatorPlacement": "above-status-bar"
   }
 }
 ```
@@ -317,7 +315,7 @@ For a compact current footer setup:
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "preset": "default",
     "path": { "mode": "basename" },
     "model": { "display": "name" },
@@ -355,7 +353,7 @@ Segment display formats (opt-in; defaults match the historical rendering):
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "context": { "format": "percent" },
     "cache_read": { "format": "both" }
   }
@@ -400,11 +398,11 @@ In `~/.pi/agent/settings.json` (or under `PI_CODING_AGENT_DIR` when that environ
 
 ## Delayed send
 
-Set `sendDelayMs` under `powerline` to hold prompts and steering messages for that many milliseconds before Pi receives them:
+Set `sendDelayMs` under `statusBar` to hold prompts and steering messages for that many milliseconds before Pi receives them:
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "sendDelayMs": 4000
   }
 }
@@ -414,11 +412,11 @@ While a prompt is waiting, a countdown line appears under the editor. Press `Esc
 
 ## Auto follow-up
 
-When the agent is working, `Enter` sends your message as steering and `Alt+Enter` queues it as a follow-up. Set `autoFollowUp` under `powerline` to let [TypeSafe's Jev](https://docs.typesafe.ai/introduction) make that call for plain `Enter`:
+When the agent is working, `Enter` sends your message as steering and `Alt+Enter` queues it as a follow-up. Set `autoFollowUp` under `statusBar` to let [TypeSafe's Jev](https://docs.typesafe.ai/introduction) make that call for plain `Enter`:
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "autoFollowUp": true
   }
 }
@@ -430,7 +428,7 @@ A message leaves the steer path only when Jev is confident it can wait. Unsure a
 
 ## Editor Stash
 
-Use `Alt+S` / `Option+S` as a quick stash toggle while drafting. It keeps one active stash and clears the editor when stashing. Powerline listens for unambiguous Alt/Meta-S escape encodings by default. If your old terminal setup only emits the printable German sharp-S character for Option+S and you still want that to trigger stash, set `"stashSharpSShortcut": true` under `powerline`.
+Use `Alt+S` / `Option+S` as a quick stash toggle while drafting. It keeps one active stash and clears the editor when stashing. Pi Status Bar listens for unambiguous Alt/Meta-S escape encodings by default. If your old terminal setup only emits the printable German sharp-S character for Option+S and you still want that to trigger stash, set `"stashSharpSShortcut": true` under `statusBar`.
 
 `Ctrl+S` also toggles the stash while the editor has focus. Inside Pi's selectors it keeps its usual meaning, such as saving a default or toggling session sort.
 
@@ -443,7 +441,7 @@ Use `Alt+S` / `Option+S` as a quick stash toggle while drafting. It keeps one ac
 
 Stashes are restored only by explicit user action. Agent runs do not restore stashed text automatically.
 
-The `stash` indicator appears in the powerline bar (on presets with `extension_statuses`). Active stash is session-local: it survives `/reload` of the same session, but resets on quit, session switch, or disable. Stash history is separate and persists to the agent dir at `powerline-footer/stash-history.json` so it survives restarts. By default the agent dir is `~/.pi/agent`; set `PI_CODING_AGENT_DIR` to move global powerline settings, stash history, sessions, vibes, skills, commands, and extension discovery with Pi.
+The `stash` indicator appears in the status bar (on presets with `extension_statuses`). Active stash is session-local: it survives `/reload` of the same session, but resets on quit, session switch, or disable. Stash history is separate and persists to the agent dir at `pi-status-bar/stash-history.json` so it survives restarts. By default the agent dir is `~/.pi/agent`; set `PI_CODING_AGENT_DIR` to move global powerline settings, stash history, sessions, vibes, skills, commands, and extension discovery with Pi.
 
 ### Stash history
 
@@ -471,11 +469,11 @@ Selecting a stashed or project prompt-history entry inserts it into the editor. 
 
 Run `/reply` to choose a previous user or assistant message and insert it as a Markdown quote while keeping the current draft. You can also pass a unique entry id prefix, for example `/reply abc123`.
 
-The shortcut is opt-in and disabled by default. Enable it in the agent settings file with `powerlineShortcuts.reply`, for example:
+The shortcut is opt-in and disabled by default. Enable it in the agent settings file with `statusBarShortcuts.reply`, for example:
 
 ```json
 {
-  "powerlineShortcuts": {
+  "statusBarShortcuts": {
     "reply": "ctrl+shift+r"
   }
 }
@@ -483,7 +481,7 @@ The shortcut is opt-in and disabled by default. Enable it in the agent settings 
 
 Set `reply` to `null` to disable it. Quotes are loaded only when the command or configured shortcut is used.
 
-If you already installed the standalone `pi-quote-reply` extension, remove or disable it before using Powerline's integrated `/reply`. Pi suffixes duplicate extension commands as `/reply:1` and `/reply:2`, so keeping both installed prevents plain `/reply` from dispatching reliably.
+If you already installed the standalone `pi-quote-reply` extension, remove or disable it before using Pi Status Bar's integrated `/reply`. Pi suffixes duplicate extension commands as `/reply:1` and `/reply:2`, so keeping both installed prevents plain `/reply` from dispatching reliably.
 
 Copy/cut actions do not modify stash state or stash history. Dragging files, folders, images, or screenshots from Finder into the custom editor inserts their path strings. Pi owns chat scrolling, selection, and fixed input behavior natively.
 
@@ -493,7 +491,7 @@ You can override shortcut keys in the agent settings file:
 
 ```json
 {
-  "powerlineShortcuts": {
+  "statusBarShortcuts": {
     "stashHistory": "ctrl+alt+h",
     "copyEditor": "ctrl+alt+c",
     "cutEditor": "ctrl+alt+x",
@@ -509,7 +507,7 @@ After changing bindings, run `/reload`. Invalid bindings fall back to safe defau
 
 ### Editor autocomplete composition
 
-Powerline wraps Pi's autocomplete provider so bash mode can add shell-aware suggestions. When another editor extension was already installed, powerline now passes Pi's provider through that previous editor's `setAutocompleteProvider()` first and then wraps the resulting provider. This preserves prior autocomplete-provider wrappers where possible, but it is not full render/input composition between custom editors.
+Pi Status Bar wraps Pi's autocomplete provider so bash mode can add shell-aware suggestions. When another editor extension was already installed, the extension passes Pi's provider through that previous editor's `setAutocompleteProvider()` first and then wraps the resulting provider. This preserves prior autocomplete-provider wrappers where possible, but it is not full render/input composition between custom editors.
 
 ## Working Vibes
 
@@ -538,7 +536,7 @@ In the agent settings file:
 ```json
 {
   "workingVibe": "star trek",                              // Theme phrase
-  "powerline": { "workingVibes": { "color": "rainbow" } }, // Optional: Pi theme color, hex, or "rainbow"
+  "statusBar": { "workingVibes": { "color": "rainbow" } }, // Optional: Pi theme color, hex, or "rainbow"
   "workingVibeMode": "generate",                           // "generate" (on-demand) or "file" (pre-generated)
   "workingVibeModel": "openai-codex/gpt-5.6-luna:low",     // Optional: model to use (default); "auto" follows the session's active model
   "workingVibeFallback": "Working",                        // Optional: fallback message
@@ -548,7 +546,7 @@ In the agent settings file:
 }
 ```
 
-Set `powerline.workingVibes.color` to a Pi theme color such as `accent` or `warning`, a hex color such as `#89d281`, or `rainbow` to style each working-vibe message. Omit it to keep Pi's default muted message color.
+Set `statusBar.workingVibes.color` to a Pi theme color such as `accent` or `warning`, a hex color such as `#89d281`, or `rainbow` to style each working-vibe message. Omit it to keep Pi's default muted message color.
 
 ### Modes
 
@@ -604,9 +602,9 @@ The path segment supports three modes:
 
 | Mode | Example | Description |
 |------|---------|-------------|
-| `basename` | `powerline-footer` | Just the directory name (default) |
-| `abbreviated` | `…/extensions/powerline-footer` | Full path with home abbreviated and length limit |
-| `full` | `~/.pi/agent/extensions/powerline-footer` | Complete path with home abbreviated |
+| `basename` | `pi-status-bar` | Just the directory name (default) |
+| `abbreviated` | `…/extensions/pi-status-bar` | Full path with home abbreviated and length limit |
+| `full` | `~/.pi/agent/extensions/pi-status-bar` | Complete path with home abbreviated |
 
 Configure via preset options: `path: { mode: "full" }`
 
@@ -616,7 +614,7 @@ The `default` preset polls only the branch and skips background `git status --po
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "git": { "polling": "full" }
   }
 }
@@ -628,7 +626,7 @@ Set `git.statusTtlMs` to refresh the dirty counts less often. The `default` pres
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "git": { "statusTtlMs": 10000 }
   }
 }
@@ -640,7 +638,7 @@ Set `git.hostIcon` to replace the branch icon with the origin remote's host logo
 
 ```json
 {
-  "powerline": {
+  "statusBar": {
     "git": { "hostIcon": true }
   }
 }
@@ -687,7 +685,7 @@ Colors are configurable via pi's theme system. Each preset defines its own color
 
 ### Custom Theme Override
 
-Create `extensions/powerline-footer/theme.json` in the agent dir (`~/.pi/agent` by default, or `PI_CODING_AGENT_DIR` when set):
+Create `extensions/pi-status-bar/theme.json` in the agent dir (`~/.pi/agent` by default, or `PI_CODING_AGENT_DIR` when set):
 
 ```json
 {

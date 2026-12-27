@@ -11,7 +11,7 @@ export interface QueueSource {
   sessionId?: string;
 }
 
-export interface PowerlineQueueItem {
+export interface StatusBarQueueItem {
   id: string;
   text: string;
   createdAt: number;

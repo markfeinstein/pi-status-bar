@@ -8,14 +8,14 @@ import { renderSegment } from "../segments.ts";
 import type { SegmentContext } from "../types.ts";
 
 const source = readFileSync(new URL("../index.ts", import.meta.url), "utf-8");
-const originalNerdFonts = process.env.POWERLINE_NERD_FONTS;
-process.env.POWERLINE_NERD_FONTS = "0";
+const originalNerdFonts = process.env.PI_STATUS_BAR_NERD_FONTS;
+process.env.PI_STATUS_BAR_NERD_FONTS = "0";
 
 test.after(() => {
   if (originalNerdFonts === undefined) {
-    delete process.env.POWERLINE_NERD_FONTS;
+    delete process.env.PI_STATUS_BAR_NERD_FONTS;
   } else {
-    process.env.POWERLINE_NERD_FONTS = originalNerdFonts;
+    process.env.PI_STATUS_BAR_NERD_FONTS = originalNerdFonts;
   }
 });
 
@@ -219,7 +219,7 @@ test("Nerd Font context icon uses the memory glyph", () => {
   assert.equal(NERD_ICONS.context, "\u{F035B}");
 });
 
-test("startup welcome predicate respects powerline.welcome false", () => {
+test("startup welcome predicate respects statusBar.welcome false", () => {
   assert.equal(shouldShowStartupWelcome("startup", true, "tui"), true);
   assert.equal(shouldShowStartupWelcome("startup", false, "tui"), false);
   assert.equal(shouldShowStartupWelcome("resume", true, "tui"), false);
@@ -246,15 +246,15 @@ test("editor-adjacent widgets cache queue and last-prompt work", () => {
   assert.match(source, /const QUEUE_SUMMARY_CACHE_TTL_MS = 250;/);
   assert.match(source, /queueSummaryCache = null;\r?\n\s+requestImmediateStatusRender/);
   assert.match(source, /lastPromptRenderCache\.source === lastUserPrompt/);
-  assert.match(source, /setWidget\("powerline-last-prompt"[\s\S]*?placement: "belowEditor"/);
+  assert.match(source, /setWidget\("status-bar-last-prompt"[\s\S]*?placement: "belowEditor"/);
   assert.match(source, /\), ""\]\r?\n\s+: \[\];/);
-  assert.ok(source.indexOf('setWidget("powerline-last-prompt", ()') < source.indexOf('setWidget("powerline-top", (_tui') , "last prompt should render before the below-editor status row");
+  assert.ok(source.indexOf('setWidget("status-bar-last-prompt", ()') < source.indexOf('setWidget("status-bar-top", (_tui') , "last prompt should render before the below-editor status row");
 });
 
 test("unknown context estimates are event-scoped and cleared before compaction", () => {
   assert.match(source, /approximateContextUsage = event\.reason === "reload" \? estimateUnknownContextUsage\(ctx\) : null;/);
   assert.match(source, /unknownCoreFallback: approximateContextUsage,/);
   assert.match(source, /contextApproximate = coreContextUsage\?\.contextTokens === null && approximateContextUsage !== null;/);
-  assert.match(source, /pi\.on\("session_before_compact", async \(_event, ctx\) => \{\r?\n\s+powerlineCompacting = true;\r?\n\s+currentCtx = ctx;\r?\n\s+isStreaming = false;\r?\n\s+liveAssistantUsage = null;\r?\n\s+approximateContextUsage = null;\r?\n\s+coreContextUsageCache\.reset\(\);/);
-  assert.match(source, /pi\.on\("session_compact", async \(event, ctx\) => \{\r?\n\s+powerlineCompacting = false;\r?\n\s+currentCtx = ctx;\r?\n\s+isStreaming = false;\r?\n\s+liveAssistantUsage = null;\r?\n\s+approximateContextUsage = estimateUnknownContextUsage\(ctx\);\r?\n\s+coreContextUsageCache\.reset\(\);/);
+  assert.match(source, /pi\.on\("session_before_compact", async \(_event, ctx\) => \{\r?\n\s+statusBarCompacting = true;\r?\n\s+currentCtx = ctx;\r?\n\s+isStreaming = false;\r?\n\s+liveAssistantUsage = null;\r?\n\s+approximateContextUsage = null;\r?\n\s+coreContextUsageCache\.reset\(\);/);
+  assert.match(source, /pi\.on\("session_compact", async \(event, ctx\) => \{\r?\n\s+statusBarCompacting = false;\r?\n\s+currentCtx = ctx;\r?\n\s+isStreaming = false;\r?\n\s+liveAssistantUsage = null;\r?\n\s+approximateContextUsage = estimateUnknownContextUsage\(ctx\);\r?\n\s+coreContextUsageCache\.reset\(\);/);
 });
