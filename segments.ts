@@ -440,7 +440,7 @@ const contextPctSegment: StatusLineSegment = {
         const known = contextPercent !== null && Number.isFinite(contextPercent);
         const used = known ? Math.floor(Math.max(0, Math.min(100, contextPercent))) : null;
         const value = used === null ? "?" : `${ctx.contextApproximate ? "~" : ""}${labelMode === "used" ? used : 100 - used}%`;
-        text = `${value} ${labelMode === "used" ? "used" : "left"}`;
+        text = labelMode === "used" ? value : `${value} left`;
       }
       const label = withIcon(getIcons().context, text);
       return {

@@ -130,12 +130,12 @@ test("percent-used context pill gives the icon and text the same foreground acro
     contextWindow: 272_000, contextPercent, contextApproximate,
   })).content;
   const content = render(27.5);
-  assert.equal(stripAnsi(content), "[◫ 27% used]");
+  assert.equal(stripAnsi(content), "[◫ 27%]");
   assert.match(content, /\x1b\[39m\x1b\[48;5;1m◫/);
-  assert.match(content, /\x1b\[39m\x1b\[48;5;8m27% used/);
-  assert.equal(stripAnsi(render(null)), "[◫ ? used]");
-  assert.equal(stripAnsi(render(27.5, true)), "[◫ ~27% used]");
-  assert.equal(stripAnsi(render(100)), "[◫ 100% used]");
+  assert.match(content, /\x1b\[39m\x1b\[48;5;8m 27%/);
+  assert.equal(stripAnsi(render(null)), "[◫ ?]");
+  assert.equal(stripAnsi(render(27.5, true)), "[◫ ~27%]");
+  assert.equal(stripAnsi(render(100)), "[◫ 100%]");
 });
 
 test("context progress fills the leading cap before the label, without adding padding", () => {
