@@ -3,6 +3,7 @@ import { unwatchFile, watchFile, type Stats } from "node:fs";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getAgentPath } from "./paths.ts";
 import { chatgptAccount, readCodex } from "./codex-usage.ts";
+import { CompanionRateLimited, directClientId, readChatGPTCompanion } from "./chatgpt-companion.ts";
 import { adapters, formatMetrics, headerMetrics, streamMetrics, type Metric } from "./usage-adapters.ts";
 
 type Context = Pick<ExtensionContext, "model" | "modelRegistry">;
@@ -21,13 +22,13 @@ async function identify(ctx: Context, model: Model) {
   const oauth = ctx.modelRegistry.isUsingOAuth(model);
   // Fingerprint the resolved credential *and* routing headers/env (project,
   // deployment, workspace). Neither credentials nor headers enter snapshots.
-  const scope = createHash("sha256").update(JSON.stringify([target(model), oauth, auth, model.headers])).digest("hex");
+  const scopeHash = createHash("sha256").update(JSON.stringify([target(model), oauth, auth, model.headers]));
   const key = auth.apiKey;
   const provider = model.provider;
   const adapter = adapters.get(provider);
   let reason = provider === "openai"
     ? oauth
-      ? "Direct ChatGPT sign-in: no supported numerical plan quota source for this login. This route can show only reported request limits. See https://chatgpt.com/settings/usage. Extensions that show plan or app quotas here use a separate openai-codex companion login and experimental ChatGPT endpoints; this plugin does not query those endpoints."
+      ? "Direct ChatGPT sign-in has no numerical quota source of its own. To opt in to experimental quota reads, set PI_STATUS_BAR_OPENAI_COMPANION=1 and run /login openai-codex with the same ChatGPT account and workspace. See https://chatgpt.com/settings/usage."
       : "This OpenAI API route can show request and token rate limits from response headers, not account quota. Send a prompt, then check again. If the provider does not send those headers, usage remains unavailable."
     : "No supported account quota source for this route. Only documented rate-limit headers or stream metadata are used; some transports never send them.";
   let lookup: Lookup | undefined;
@@ -35,7 +36,42 @@ async function identify(ctx: Context, model: Model) {
   const base = (auth.baseUrl ?? model.baseUrl)?.replace(/\/$/, "");
   const original = model.baseUrl?.replace(/\/$/, "");
   const overridden = Object.keys({ ...model.headers, ...auth.headers }).some(h => /^(authorization|x-api-key|api-key|chatgpt-account-id)$/i.test(h));
-  if (adapter || (oauth && provider === "openai-codex")) {
+  if (provider === "openai" && oauth && process.env.PI_STATUS_BAR_OPENAI_COMPANION === "1") {
+    scopeHash.update("companion-enabled");
+    const directBase = "https://api.openai.com/v1";
+    const codexBase = "https://chatgpt.com/backend-api";
+    if (!key || overridden || base !== directBase || original !== directBase) {
+      reason = "Companion usage is only available with the official OpenAI route and unmodified OAuth authentication.";
+    } else {
+      const native = await ctx.modelRegistry.getProviderAuth?.("openai");
+      const nativeAuth = native?.auth;
+      const clientId = directClientId(key);
+      if (native?.source !== "OAuth" || nativeAuth?.apiKey !== key || !clientId
+        || (nativeAuth.baseUrl && nativeAuth.baseUrl.replace(/\/$/, "") !== directBase)) {
+        reason = "Could not validate the direct ChatGPT registration. Reconnect with /login openai.";
+      } else {
+        const companion = await ctx.modelRegistry.getProviderAuth?.("openai-codex");
+        const token = companion?.auth.apiKey;
+        const account = token && chatgptAccount(token);
+        const nativeAccount = chatgptAccount(key);
+        const companionBase = companion?.auth.baseUrl?.replace(/\/$/, "");
+        const headers = Object.entries(companion?.auth.headers ?? {});
+        const badHeaders = headers.some(([name, value]) => {
+          if (/^chatgpt-account-id$/i.test(name)) return value !== account;
+          if (/^authorization$/i.test(name)) return value !== `Bearer ${token}`;
+          return /^(x-api-key|api-key)$/i.test(name);
+        });
+        if (companion?.source !== "OAuth" || !token || token === key || !account || badHeaders
+          || (companionBase && companionBase !== codexBase) || (nativeAccount && nativeAccount !== account)) {
+          reason = "Companion OAuth unavailable or invalid. Run /login openai-codex with the same ChatGPT account and workspace; keep your active OpenAI model.";
+        } else {
+          scopeHash.update(JSON.stringify([clientId, token, account, companion.auth]));
+          source = "ChatGPT shared plan (experimental Codex companion)";
+          lookup = signal => readChatGPTCompanion(token, clientId, signal);
+        }
+      }
+    }
+  } else if (adapter || (oauth && provider === "openai-codex")) {
     const official = (url: string) => url === adapter?.base || (provider === "openrouter" && url === "https://openrouter.ai/api");
     if (!key || overridden) reason = "Cannot verify this route's account or authentication override.";
     else if (adapter && official(base) && official(original)) {
@@ -57,7 +93,7 @@ async function identify(ctx: Context, model: Model) {
       }
     } else reason = "Nonstandard endpoint: account API disabled; only reported rate limits are supported.";
   }
-  return { scope, lookup, reason, source };
+  return { scope: scopeHash.digest("hex"), lookup, reason, source };
 }
 
 // Single-entry cache: switching scope evicts the entire entry, including its
@@ -175,8 +211,9 @@ export class ProviderUsage {
       entry.failures = 0;
       entry.retryAt = Date.now() + 60_000;
       this.publish();
-    } catch {
+    } catch (error) {
       entry.retryAt = Date.now() + Math.min(TTL, 15_000 * 2 ** entry.failures++);
+      if (error instanceof CompanionRateLimited) entry.retryAt = Math.max(entry.retryAt, error.retryAt);
       entry.reason = `${source} unavailable; backing off.`;
       entry.snapshots.delete("account");
       this.publish();
@@ -236,7 +273,7 @@ export class ProviderUsage {
     for (const source of ["account", "Stream", "HTTP"]) {
       const snapshot = this.entry.snapshots.get(source);
       if (!snapshot || now - snapshot.at >= TTL) continue;
-      const metric = snapshot.metrics.find(m => m.reset === undefined || m.reset > now);
+      const metric = snapshot.metrics.find(m => !m.detailsOnly && (m.reset === undefined || m.reset > now));
       if (metric) return formatMetrics([metric], now);
     }
     return "";

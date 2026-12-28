@@ -192,6 +192,7 @@ test("stock hooks and /status-bar usage work without a layout change", async t =
 });
 
 test("direct OpenAI reports why account quota is unavailable for each authentication mode", async t => {
+  setCompanion(t, false);
   const usage = setup(t);
   const ctx = context("openai", "https://api.openai.com/v1");
   assert.match(await usage.details(ctx), /response headers, not account quota/);
@@ -199,7 +200,123 @@ test("direct OpenAI reports why account quota is unavailable for each authentica
   usage.stop();
   const details = await usage.details(ctx);
   assert.match(details, /https:\/\/chatgpt\.com\/settings\/usage/);
-  assert.match(details, /separate openai-codex companion login/);
+  assert.match(details, /PI_STATUS_BAR_OPENAI_COMPANION=1/);
+});
+
+function setCompanion(t, enabled = true) {
+  const previous = process.env.PI_STATUS_BAR_OPENAI_COMPANION;
+  if (enabled) process.env.PI_STATUS_BAR_OPENAI_COMPANION = "1";
+  else delete process.env.PI_STATUS_BAR_OPENAI_COMPANION;
+  t.after(() => {
+    if (previous === undefined) delete process.env.PI_STATUS_BAR_OPENAI_COMPANION;
+    else process.env.PI_STATUS_BAR_OPENAI_COMPANION = previous;
+  });
+}
+
+const token = claims => `fixture.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.fixture`;
+const nativeToken = token({ scope: "chatgpt.tokens.use.direct", client_id: "fixture-app" });
+const companionToken = account => token({ "https://api.openai.com/auth": { chatgpt_account_id: account } });
+const companionWindow = (seconds, used = 20) => ({ used_percent: used, limit_window_seconds: seconds, reset_at: now / 1000 + 7200 });
+
+function companionContext() {
+  const ctx = context("openai", "https://api.openai.com/v1");
+  const auth = { source: "OAuth", auth: { apiKey: companionToken("fixture-account") } };
+  ctx.modelRegistry = {
+    isUsingOAuth: () => true,
+    getApiKeyAndHeaders: async () => ({ ok: true, apiKey: nativeToken }),
+    getProviderAuth: async provider => provider === "openai" ? { source: "OAuth", auth: { apiKey: nativeToken } } : auth,
+  };
+  return { ctx, auth };
+}
+
+const companionUrl = "https://chatgpt.com/backend-api/wham/usage";
+const appFixture = { items: [{ id: "fixture-app", windows: [companionWindow(18000, 90)], allowed_usage_percent: 10 }] };
+const planFixture = { rate_limit: { primary_window: companionWindow(18000), secondary_window: companionWindow(604800, 10) } };
+
+test("companion reports shared plan quota and app resets using only the Codex credential", async t => {
+  setCompanion(t);
+  const { ctx, auth } = companionContext();
+  const usage = setup(t);
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([url, options]);
+    return Response.json(url.endsWith("/apps") ? appFixture : planFixture);
+  });
+  const details = await usage.details(ctx);
+  assert.deepEqual(calls.map(([url]) => url), [`${companionUrl}/chatpass/apps`, companionUrl]);
+  for (const [, options] of calls) {
+    assert.equal(options.redirect, "error");
+    assert.equal(options.method ?? "GET", "GET");
+    assert.equal(options.headers.Authorization, `Bearer ${auth.auth.apiKey}`);
+    assert.equal(options.headers["ChatGPT-Account-Id"], "fixture-account");
+    assert.ok(!JSON.stringify(options).includes(nativeToken));
+  }
+  assert.match(details, /^openai\/fixture\nChatGPT shared plan/m);
+  assert.match(details, /Plan 5h: 80% left/);
+  assert.match(details, /Plan 7d: 90% left/);
+  assert.match(details, /App 5h: reset in/);
+  assert.doesNotMatch(details, /10% left/);
+  assert.match(usage.segment(ctx), /^Plan 5h 80%/);
+});
+
+test("companion is off by default even with two usable logins", async t => {
+  setCompanion(t, false);
+  const { ctx } = companionContext();
+  const auth = t.mock.method(ctx.modelRegistry, "getProviderAuth");
+  const fetch = t.mock.method(globalThis, "fetch");
+  assert.match(await setup(t).details(ctx), /To opt in/);
+  assert.equal(auth.mock.callCount(), 0);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("companion honors Retry-After instead of polling a throttled endpoint", async t => {
+  setCompanion(t);
+  const clock = t.mock.method(Date, "now", () => now);
+  const { ctx } = companionContext();
+  const usage = setup(t);
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 429, headers: { "Retry-After": "300" } }));
+  assert.match(await usage.details(ctx), /backing off/);
+  clock.mock.mockImplementation(() => now + 240_000);
+  await usage.details(ctx);
+  assert.equal(fetch.mock.callCount(), 1);
+  clock.mock.mockImplementation(() => now + 301_000);
+  await usage.details(ctx);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
+test("companion rejects proxy routes, missing OAuth and mismatched app registrations", async t => {
+  setCompanion(t);
+  const { ctx, auth } = companionContext();
+  const usage = setup(t);
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ items: [{ id: "another-app" }] }));
+  assert.match(await usage.details({ ...ctx, model: { ...ctx.model, baseUrl: "https://proxy.invalid/v1" } }), /official OpenAI route/);
+  auth.source = "OpenAI API key";
+  assert.match(await usage.details(ctx), /Companion OAuth unavailable/);
+  assert.equal(fetch.mock.callCount(), 0);
+  auth.source = "OAuth";
+  await usage.details(ctx);
+  assert.match(await usage.details(ctx), /backing off/);
+  assert.equal(fetch.mock.callCount(), 1, "never fetch shared plan data for an unmatched registration");
+  assert.equal(usage.segment(ctx), "");
+});
+
+test("changing the companion credential mid-read prevents publishing the previous account's quota", async t => {
+  setCompanion(t);
+  const { ctx, auth } = companionContext();
+  const usage = setup(t);
+  const started = Promise.withResolvers();
+  const pending = Promise.withResolvers();
+  t.mock.method(globalThis, "fetch", async url => {
+    if (url.endsWith("/apps")) return Response.json(appFixture);
+    started.resolve();
+    return pending.promise;
+  });
+  const details = usage.details(ctx);
+  await started.promise;
+  auth.auth.apiKey = companionToken("other-account");
+  pending.resolve(Response.json(planFixture));
+  assert.doesNotMatch(await details, /80% left/);
+  assert.equal(usage.segment(ctx), "");
 });
 
 test("failures back off without exposing server errors", async t => {

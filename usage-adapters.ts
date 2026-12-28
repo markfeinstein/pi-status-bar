@@ -4,6 +4,7 @@ export interface Metric {
   remaining?: number;
   unit?: string;
   reset?: number;
+  detailsOnly?: boolean;
 }
 
 type RecordValue = Record<string, unknown>;
@@ -163,7 +164,8 @@ export function formatMetrics(metrics: Metric[], now: number, details = false): 
     const value = remaining === undefined ? "?" : `${Number(remaining.toPrecision(10))}${unit ?? ""}`;
     const seconds = reset === undefined ? undefined : Math.ceil((reset - now) / 1000);
     const time = seconds === undefined ? "" : seconds < 60 ? `${seconds}s` : seconds < 3600 ? `${Math.floor(seconds / 60)}m${seconds % 60}s` : `${Math.floor(seconds / 3600)}h${Math.floor(seconds / 60) % 60}m`;
-    if (!details) return `${label} ${value}${time ? ` ↻${time}` : ""}`;
+    if (!details) return metric.detailsOnly ? "" : `${label} ${value}${time ? ` ↻${time}` : ""}`;
+    if (metric.detailsOnly) return `${label}: reset ${time ? `in ${time}` : "not reported"}`;
     return `${label}: ${remaining === undefined ? "remaining unknown" : value + " left"}; reset ${time ? `in ${time}` : "not reported"}`;
   }).filter(Boolean).join(details ? "\n" : " · ");
 }

@@ -24,7 +24,7 @@ Inventory: installed stock **Pi 1.11.0**, `pi-ai`'s `providers/all.js` (`getBuil
 | Provider ID | Auth | Chat transport | Available source / limitation |
 |---|---|---|---|
 | `openai` | K | R | H: request, token, project token; not billing |
-| `openai` | O (direct ChatGPT) | R | H only; not assumed to be a Codex session |
+| `openai` | O (direct ChatGPT) | R | H + optional experimental ChatGPT shared-plan quota via a separate Codex login (below) |
 | `openai-codex` | O | Codex Responses SSE / WebSocket | Optional App Server plan windows, credits and resets below; H on HTTP only |
 | `anthropic` | K, auth/OAuth token, O, workload identity | A | H: request, token, input and output token limits; not Claude subscription windows |
 | `azure` | K | Azure Responses / C | H only; no Azure management APIs |
@@ -56,7 +56,11 @@ Inventory: installed stock **Pi 1.11.0**, `pi-ai`'s `providers/all.js` (`getBuil
 
 ### Direct ChatGPT sign-in versus Codex
 
-On the `openai` route with ChatGPT sign-in, see [ChatGPT usage settings](https://chatgpt.com/settings/usage) for plan usage. The direct OAuth token can authorize inference or model catalog reads, but this plugin has no supported numerical plan quota source for that credential. [Other Pi extensions](https://github.com/narumiruna/pi-extensions/blob/main/packages/pi-usage/docs/providers/openai.md#companion-setup-and-settings) use a separate `openai-codex` OAuth login for the same account and workspace to query undocumented ChatGPT endpoints. That companion login leaves the inference model on `openai`; it is not a rate-limit header, and the shared plan balance is distinct from any app-specific limit. This plugin does not query those endpoints or use one login to infer another's quota.
+The direct OAuth token authorizes inference and model catalog reads, not the quota lookup. To opt in, set `PI_STATUS_BAR_OPENAI_COMPANION=1` in the environment that launches Pi and run `/login openai-codex` with the **same ChatGPT account and workspace** as `/login openai`. Keep your `openai` model selected. Without opt-in, a usable companion login, and a matching app registration, no companion quota is shown. No Codex executable is needed for this mode.
+
+Like [other Pi extensions](https://github.com/narumiruna/pi-extensions/blob/main/packages/pi-usage/docs/providers/openai.md#companion-setup-and-settings), the companion uses two **undocumented, read-only** ChatGPT endpoints: `GET https://chatgpt.com/backend-api/wham/usage/chatpass/apps` and `GET https://chatgpt.com/backend-api/wham/usage`. They may stop working without notice. Only the Codex access token and its account routing ID go to `chatgpt.com`; neither the direct token nor a refresh token is sent. URLs are fixed and redirects are rejected. The direct token's client ID must match exactly one app registration before the plan read. This is a registration check, not independent proof the logins belong to the same account or workspace.
+
+The status bar shows one **shared plan** window as a remaining percentage. `/status-bar usage` shows both reported plan windows and any matched **app reset times** separately. It does not interpret app caps or app percentages as remaining quota. Compare against [ChatGPT usage settings](https://chatgpt.com/settings/usage) if the numbers disagree. Unset the environment variable and restart Pi to disable companion reads.
 
 ### Codex setup
 
