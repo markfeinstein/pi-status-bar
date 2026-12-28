@@ -49,11 +49,11 @@ function window(value: unknown) {
   };
 }
 
-function planWindow(value: unknown): Metric | undefined {
+function planWindow(value: unknown, label = "Plan"): Metric | undefined {
   const timing = window(value);
   const { used_percent: used, remaining_percent: remaining } = object(value);
   if (!timing || !percent(used) || (remaining != null && (!percent(remaining) || Math.abs(used + remaining - 100) > 1))) return;
-  return { label: `Plan ${timing.period}`, remaining: remaining ?? 100 - used, unit: "%", reset: timing.reset };
+  return { label: `${label} ${timing.period}`, remaining: remaining ?? 100 - used, unit: "%", reset: timing.reset };
 }
 
 function appWindows(payload: unknown, clientId: string): Metric[] {
@@ -75,21 +75,30 @@ function appWindows(payload: unknown, clientId: string): Metric[] {
   });
 }
 
-export async function readChatGPTCompanion(token: string, clientId: string, signal: AbortSignal): Promise<Metric[]> {
+async function readUsage(token: string, signal: AbortSignal, apps = false): Promise<unknown> {
+  signal.throwIfAborted();
   const account = chatgptAccount(token);
-  if (!account) throw new Error("No companion account");
-  const read = async (url: string) => {
-    signal.throwIfAborted();
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, "ChatGPT-Account-Id": account, Accept: "application/json" },
-      signal, redirect: "error",
-    });
-    if (response.status === 429) throw new CompanionRateLimited(response.headers.get("Retry-After"));
-    if (!response.ok) throw new Error("Companion usage read failed");
-    return response.json();
-  };
-  const app = appWindows(await read(`${USAGE_URL}/chatpass/apps`), clientId);
-  const limits = object(object(await read(USAGE_URL)).rate_limit);
-  const plan = [planWindow(limits.primary_window), planWindow(limits.secondary_window)].filter((m): m is Metric => !!m);
-  return [...plan, ...app];
+  if (!account) throw new Error("No ChatGPT account");
+  const response = await fetch(apps ? `${USAGE_URL}/chatpass/apps` : USAGE_URL, {
+    headers: { Authorization: `Bearer ${token}`, "ChatGPT-Account-Id": account, Accept: "application/json" },
+    signal, redirect: "error",
+  });
+  if (response.status === 429) throw new CompanionRateLimited(response.headers.get("Retry-After"));
+  if (!response.ok) throw new Error("ChatGPT usage read failed");
+  return response.json();
+}
+
+function planWindows(payload: unknown, label?: string): Metric[] {
+  const limits = object(object(payload).rate_limit);
+  return [planWindow(limits.primary_window, label), planWindow(limits.secondary_window, label)]
+    .filter((m): m is Metric => !!m);
+}
+
+export async function readCodexPlan(token: string, signal: AbortSignal): Promise<Metric[]> {
+  return planWindows(await readUsage(token, signal), "Plan codex");
+}
+
+export async function readChatGPTCompanion(token: string, clientId: string, signal: AbortSignal): Promise<Metric[]> {
+  const app = appWindows(await readUsage(token, signal, true), clientId);
+  return [...planWindows(await readUsage(token, signal)), ...app];
 }

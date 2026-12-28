@@ -3,14 +3,20 @@ import { unwatchFile, watchFile, type Stats } from "node:fs";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getAgentPath } from "./paths.ts";
 import { chatgptAccount, readCodex } from "./codex-usage.ts";
-import { CompanionRateLimited, directClientId, readChatGPTCompanion } from "./chatgpt-companion.ts";
-import { adapters, formatMetrics, headerMetrics, streamMetrics, type Metric } from "./usage-adapters.ts";
+import { CompanionRateLimited, directClientId, readChatGPTCompanion, readCodexPlan } from "./chatgpt-companion.ts";
+import { adapters, codexStreamMetrics, formatMetrics, headerMetrics, streamMetrics, type Metric } from "./usage-adapters.ts";
 
 type Context = Pick<ExtensionContext, "model" | "modelRegistry">;
 type Model = NonNullable<Context["model"]>;
 type Snapshot = { metrics: Metric[]; at: number; source: string };
 type Lookup = (signal: AbortSignal) => Promise<Metric[]>;
 const TTL = 5 * 60_000;
+const CHECK_INTERVAL = 15_000;
+
+function hasFreshPlan(snapshot: Snapshot | undefined, now: number, margin = 0) {
+  return !!snapshot && now + margin - snapshot.at < TTL && snapshot.metrics.some(metric =>
+    metric.unit === "%" && metric.remaining !== undefined && (metric.reset === undefined || metric.reset > now + margin));
+}
 
 function target(model: Model) {
   return JSON.stringify([model.provider, model.api, model.id, model.baseUrl]);
@@ -32,6 +38,7 @@ async function identify(ctx: Context, model: Model) {
       : "This OpenAI API route can show request and token rate limits from response headers, not account quota. Send a prompt, then check again. If the provider does not send those headers, usage remains unavailable."
     : "No supported account quota source for this route. Only documented rate-limit headers or stream metadata are used; some transports never send them.";
   let lookup: Lookup | undefined;
+  let fallback = false;
   let source = "";
   const base = (auth.baseUrl ?? model.baseUrl)?.replace(/\/$/, "");
   const original = model.baseUrl?.replace(/\/$/, "");
@@ -85,15 +92,21 @@ async function identify(ctx: Context, model: Model) {
       };
     } else if (!adapter && base === original && base === "https://chatgpt.com/backend-api") {
       const binary = process.env.PI_STATUS_BAR_CODEX_BIN;
-      if (!binary) reason = "Codex quota needs PI_STATUS_BAR_CODEX_BIN pointing to a trusted App Server executable. WebSockets have no HTTP response hook.";
+      const allowUsage = model.api === "openai-codex-responses" && process.env.PI_STATUS_BAR_CODEX_USAGE !== "0";
+      scopeHash.update(JSON.stringify([binary, allowUsage]));
+      if (!binary && !allowUsage) reason = "No Codex quota event received yet. Send a prompt and check again; Codex may not report quota on every turn.";
       else if (!chatgptAccount(key)) reason = "Cannot verify the ChatGPT account for this credential.";
-      else {
+      else if (binary) {
         source = "Codex account/rateLimits/read";
         lookup = signal => readCodex(binary, key, signal);
+      } else {
+        fallback = true;
+        source = "Codex plan (ChatGPT usage)";
+        lookup = signal => readCodexPlan(key, signal);
       }
     } else reason = "Nonstandard endpoint: account API disabled; only reported rate limits are supported.";
   }
-  return { scope: scopeHash.digest("hex"), lookup, reason, source };
+  return { scope: scopeHash.digest("hex"), lookup, reason, source, fallback };
 }
 
 // Single-entry cache: switching scope evicts the entire entry, including its
@@ -179,16 +192,19 @@ export class ProviderUsage {
       const identity = await identify(ctx, ctx.model);
       if (generation !== this.generation || !this.matches(ctx)) return;
       this.authFailures = 0;
-      if (active) this.checkAt = Date.now() + 15_000;
+      const now = Date.now();
+      if (active) this.checkAt = now + CHECK_INTERVAL;
       if (this.entry && identity.scope !== this.entry.scope) {
         this.invalidate();
         return;
       }
       const entry = this.entry ??= new Entry(identity.scope);
-      const { lookup, reason, source } = identity;
+      const { lookup, reason, source, fallback } = identity;
       if (!lookup) entry.reason = reason;
-      else if (active && !entry.pending && Date.now() >= entry.retryAt) {
-        entry.pending = this.load(entry, lookup, source, ctx);
+      else if (active && !entry.pending && now >= entry.retryAt && (!fallback ||
+        (!hasFreshPlan(entry.snapshots.get("Stream"), now) &&
+         !hasFreshPlan(entry.snapshots.get("fallback"), now, CHECK_INTERVAL)))) {
+        entry.pending = this.load(entry, lookup, source, ctx, fallback ? "fallback" : "account");
       }
       if (active) await entry.pending;
       return this.entry === entry ? entry : undefined;
@@ -202,11 +218,11 @@ export class ProviderUsage {
     }
   }
 
-  private async load(entry: Entry, lookup: Lookup, source: string, ctx: Context) {
+  private async load(entry: Entry, lookup: Lookup, source: string, ctx: Context, slot: "account" | "fallback") {
     try {
       const metrics = await lookup(AbortSignal.any([entry.abort.signal, AbortSignal.timeout(10_000)]));
       if (this.entry !== entry || await this.resolve(ctx, false) !== entry) return;
-      entry.snapshots.set("account", { metrics, source, at: Date.now() });
+      if (metrics.length || slot === "account") entry.snapshots.set(slot, { metrics, source, at: Date.now() });
       entry.reason = metrics.length ? "" : `${source}: no supported limits reported for this account.`;
       entry.failures = 0;
       entry.retryAt = Date.now() + 60_000;
@@ -215,7 +231,7 @@ export class ProviderUsage {
       entry.retryAt = Date.now() + Math.min(TTL, 15_000 * 2 ** entry.failures++);
       if (error instanceof CompanionRateLimited) entry.retryAt = Math.max(entry.retryAt, error.retryAt);
       entry.reason = `${source} unavailable; backing off.`;
-      entry.snapshots.delete("account");
+      if (slot === "account") entry.snapshots.delete(slot);
       this.publish();
     } finally { entry.pending = undefined; }
   }
@@ -240,7 +256,9 @@ export class ProviderUsage {
   stream(ctx: Context, event: { provider: string; model: string; api: string; data: unknown }) {
     const model = ctx.model;
     if (!this.request || !model || model.provider !== event.provider || model.id !== event.model || model.api !== event.api) return;
-    const metrics = streamMetrics(event.data, Date.now());
+    const now = Date.now();
+    const metrics = (event.provider === "openai-codex" && event.api === "openai-codex-responses"
+      ? codexStreamMetrics(event.data, now) : undefined) ?? streamMetrics(event.data, now);
     if (metrics) this.observe(ctx, "Stream", metrics);
   }
 
@@ -268,13 +286,16 @@ export class ProviderUsage {
 
   segment(ctx: Context, now = Date.now()) {
     if (!this.entry || !this.matches(ctx)) return "";
-    // Keep the default status segment compact. The command shows every window;
-    // the bar shows one current reading, preferring the account-level source.
-    for (const source of ["account", "Stream", "HTTP"]) {
+    // Prefer configured account readers, then fresh Codex stream quota over
+    // fallback polling. A credits-only stream should not mask a plan window.
+    const sources = hasFreshPlan(this.entry.snapshots.get("Stream"), now)
+      ? ["account", "Stream", "fallback", "HTTP"] : ["account", "fallback", "Stream", "HTTP"];
+    for (const source of sources) {
       const snapshot = this.entry.snapshots.get(source);
       if (!snapshot || now - snapshot.at >= TTL) continue;
-      const metric = snapshot.metrics.find(m => !m.detailsOnly && (m.reset === undefined || m.reset > now));
-      if (metric) return formatMetrics([metric], now);
+      const metric = snapshot.metrics.find(m => !m.detailsOnly && m.kind !== "manual-resets" && (m.reset === undefined || m.reset > now));
+      const resets = snapshot.metrics.find(m => m.kind === "manual-resets");
+      if (metric || resets) return formatMetrics([...(metric ? [metric] : []), ...(resets ? [resets] : [])], now);
     }
     return "";
   }
@@ -292,11 +313,12 @@ export class ProviderUsage {
     if (generation !== this.generation || !this.entry || !this.matches(ctx)) return "Usage unavailable: model or account changed, or authentication could not be verified.";
     const now = Date.now();
     const lines = [`${ctx.model.provider}/${ctx.model.id}`];
-    for (const { metrics, source, at } of this.entry.snapshots.values()) {
-      if (!metrics.length) continue;
+    const streamHasPlan = hasFreshPlan(this.entry.snapshots.get("Stream"), now);
+    for (const [slot, { metrics, source, at }] of this.entry.snapshots) {
+      if (!metrics.length || (slot === "fallback" && streamHasPlan)) continue;
       lines.push(`${source} · ${Math.floor((now - at) / 1000)}s ago`, now - at >= TTL ? "Snapshot expired; waiting for fresh data." : formatMetrics(metrics, now, true));
     }
-    if (this.entry.reason) lines.push(this.entry.reason);
+    if (this.entry.reason && !streamHasPlan) lines.push(this.entry.reason);
     return lines.join("\n");
   }
 }

@@ -5,6 +5,7 @@ export interface Metric {
   unit?: string;
   reset?: number;
   detailsOnly?: boolean;
+  kind?: "manual-resets";
 }
 
 type RecordValue = Record<string, unknown>;
@@ -76,6 +77,34 @@ export function streamMetrics(data: unknown, now: number): Metric[] | undefined 
   return present(metrics);
 }
 
+// Codex Responses sends these snapshots in-band, including over WebSocket.
+export function codexStreamMetrics(data: unknown, now: number): Metric[] | undefined {
+  const event = record(data);
+  if (event.type !== "codex.rate_limits") return;
+  const limits = record(event.rate_limits);
+  const window = (value: unknown) => {
+    const raw = record(value);
+    const absolute = count(raw.reset_at);
+    const relative = count(raw.reset_after_seconds);
+    return {
+      usedPercent: raw.used_percent,
+      windowDurationMins: raw.window_minutes,
+      resetsAt: absolute !== undefined && absolute > 0 ? absolute
+        : relative !== undefined && relative <= 366 * 86400 ? Math.floor(now / 1000) + relative : undefined,
+    };
+  };
+  const credits = record(event.credits);
+  const metrics = codexMetrics({
+    rateLimits: {
+      primary: window(limits.primary),
+      secondary: window(limits.secondary),
+      credits: { hasCredits: credits.has_credits, unlimited: credits.unlimited, balance: credits.balance },
+    },
+  });
+  // An event with only flags (no usable values) shouldn't clear a known snapshot.
+  return metrics.length ? metrics : undefined;
+}
+
 export function codexMetrics(value: unknown): Metric[] {
   const result = record(value);
   const groups = new Map(Object.entries(record(result.rateLimitsByLimitId)));
@@ -98,7 +127,7 @@ export function codexMetrics(value: unknown): Metric[] {
     const credits = record(group.credits);
     if (credits.hasCredits === true && credits.unlimited !== true) metrics.push({ label: `${name} balance`, remaining: number(credits.balance), unit: " credits" });
   }
-  metrics.push({ label: "Manual resets", remaining: count(record(result.rateLimitResetCredits).availableCount) });
+  metrics.push({ label: "Manual resets", kind: "manual-resets", remaining: count(record(result.rateLimitResetCredits).availableCount) });
   return present(metrics);
 }
 
@@ -164,7 +193,17 @@ export function formatMetrics(metrics: Metric[], now: number, details = false): 
     const value = remaining === undefined ? "?" : `${Number(remaining.toPrecision(10))}${unit ?? ""}`;
     const seconds = reset === undefined ? undefined : Math.ceil((reset - now) / 1000);
     const time = seconds === undefined ? "" : seconds < 60 ? `${seconds}s` : seconds < 3600 ? `${Math.floor(seconds / 60)}m${seconds % 60}s` : `${Math.floor(seconds / 3600)}h${Math.floor(seconds / 60) % 60}m`;
-    if (!details) return metric.detailsOnly ? "" : `${label} ${value}${time ? ` ↻${time}` : ""}`;
+    if (!details) {
+      if (metric.detailsOnly) return "";
+      if (metric.kind === "manual-resets") return remaining === undefined ? "" : `${remaining} ${remaining === 1 ? "reset" : "resets"}`;
+      if (unit === "%") {
+        const countdown = seconds !== undefined && seconds >= 86400
+          ? `${Math.floor(seconds / 86400)}d ${Math.floor(seconds / 3600) % 24}h`
+          : time;
+        return `${remaining === undefined ? "? left" : `${value} left`}${countdown ? ` ↻ ${countdown}` : ""}`;
+      }
+      return `${label} ${value}${time ? ` ↻${time}` : ""}`;
+    }
     if (metric.detailsOnly) return `${label}: reset ${time ? `in ${time}` : "not reported"}`;
     return `${label}: ${remaining === undefined ? "remaining unknown" : value + " left"}; reset ${time ? `in ${time}` : "not reported"}`;
   }).filter(Boolean).join(details ? "\n" : " · ");

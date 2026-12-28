@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
 import { readCodex } from "../codex-usage.ts";
 import { ProviderUsage } from "../provider-usage.ts";
-import { adapters, codexMetrics, formatMetrics, headerMetrics, streamMetrics } from "../usage-adapters.ts";
+import { adapters, codexMetrics, codexStreamMetrics, formatMetrics, headerMetrics, streamMetrics } from "../usage-adapters.ts";
 
 const originalDir = process.env.PI_CODING_AGENT_DIR;
 const fixtureDir = await mkdtemp(join(tmpdir(), "provider-usage-"));
@@ -64,10 +64,24 @@ test("Anthropic ISO timestamps, independent input/output and missing fields", ()
 test("Codex windows, buckets and authoritative earned credits, not list length or purchased balance", () => {
   const metrics = codexMetrics({ ...codex, rateLimitsByLimitId: { codex: codex.rateLimits,
     extra: { primary: { usedPercent: 100 }, credits: { hasCredits: true, balance: "21.2" } } } });
-  assert.equal(formatMetrics(metrics, now), "Plan codex 5h 25% ↻1h0m · Plan codex 7d 100% ↻1m0s · Plan extra primary 0% · extra balance 21.2 credits · Manual resets 2");
+  assert.equal(formatMetrics(metrics, now), "25% left ↻ 1h0m · 100% left ↻ 1m0s · 0% left · extra balance 21.2 credits · 2 resets");
   assert.deepEqual(codexMetrics({ rateLimits: { primary: { usedPercent: 101 } }, rateLimitResetCredits: { credits: [{}] } }), []);
-  assert.equal(formatMetrics(codexMetrics({ rateLimitResetCredits: { availableCount: 0 } }), now), "Manual resets 0");
+  assert.equal(formatMetrics(codexMetrics({ rateLimitResetCredits: { availableCount: 0 } }), now), "0 resets");
+  assert.equal(formatMetrics(codexMetrics({ rateLimitResetCredits: { availableCount: 1 } }), now), "1 reset");
   assert.deepEqual(codexMetrics(null), []);
+});
+
+test("Codex wire windows use absolute reset time first and report only known values", () => {
+  const event = { type: "codex.rate_limits", rate_limits: {
+    primary: { used_percent: 75, window_minutes: 300, reset_at: now / 1000 + 60, reset_after_seconds: 10 },
+    secondary: { used_percent: 100, window_minutes: 10080, reset_after_seconds: 120 },
+  }, credits: { has_credits: true, unlimited: false, balance: "2.5" } };
+  assert.equal(formatMetrics(codexStreamMetrics(event, now) ?? [], now),
+    "25% left ↻ 1m0s · 0% left ↻ 2m0s · codex balance 2.5 credits");
+  assert.equal(codexStreamMetrics({ ...event, type: "response.completed" }, now), undefined);
+  assert.equal(codexStreamMetrics({ type: "codex.rate_limits", rate_limits: {
+    allowed: true, primary: { used_percent: 101, reset_at: "invalid", reset_after_seconds: -1 },
+  } }, now), undefined);
 });
 
 test("balances and key spend remain distinct; absent, invalid and unlimited are not zero", () => {
@@ -140,6 +154,32 @@ test("WebSocket-compatible stream event requires matching model; session usage i
   usage.begin(ctx);
   await tick();
   assert.equal(usage.segment(ctx), "");
+});
+
+test("Codex stream quota reaches the segment and details without any account fetch", async t => {
+  setCodexFallback(t, false);
+  const fetch = t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected quota lookup"); });
+  const usage = setup(t);
+  const ctx = context("openai-codex", "https://chatgpt.com/backend-api");
+  ctx.model.api = "openai-codex-responses";
+  ctx.modelRegistry.isUsingOAuth = () => true;
+  usage.select(ctx, true);
+  assert.match(await usage.details(ctx), /No Codex quota event received yet/);
+  usage.begin(ctx);
+  const event = { provider: ctx.model.provider, api: ctx.model.api, model: ctx.model.id, data: {
+    type: "codex.rate_limits", rate_limits: { primary: { used_percent: 7, window_minutes: 10080 } },
+  } };
+  usage.stream(ctx, { ...event, model: "wrong" });
+  await tick();
+  assert.equal(usage.segment(ctx), "");
+  usage.stream(ctx, event);
+  await tick();
+  assert.equal(usage.segment(ctx), "93% left");
+  assert.match(await usage.details(ctx), /Plan codex 7d: 93% left/);
+  usage.stream(ctx, { ...event, data: { type: "codex.rate_limits", rate_limits: { allowed: true } } });
+  await tick();
+  assert.equal(usage.segment(ctx), "93% left");
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test("deduplicate lookups, recheck workspace before publishing, deny proxy forwarding", async t => {
@@ -218,6 +258,71 @@ const nativeToken = token({ scope: "chatgpt.tokens.use.direct", client_id: "fixt
 const companionToken = account => token({ "https://api.openai.com/auth": { chatgpt_account_id: account } });
 const companionWindow = (seconds, used = 20) => ({ used_percent: used, limit_window_seconds: seconds, reset_at: now / 1000 + 7200 });
 
+function setCodexFallback(t, enabled = true) {
+  const keys = ["PI_STATUS_BAR_CODEX_BIN", "PI_STATUS_BAR_CODEX_USAGE"];
+  const original = keys.map(key => process.env[key]);
+  delete process.env.PI_STATUS_BAR_CODEX_BIN;
+  process.env.PI_STATUS_BAR_CODEX_USAGE = enabled ? "1" : "0";
+  t.after(() => keys.forEach((key, i) => {
+    if (original[i] === undefined) delete process.env[key];
+    else process.env[key] = original[i];
+  }));
+}
+
+function codexContext(base = "https://chatgpt.com/backend-api") {
+  const ctx = context("openai-codex", base);
+  ctx.model.api = "openai-codex-responses";
+  ctx.modelRegistry.isUsingOAuth = () => true;
+  ctx.modelRegistry.getApiKeyAndHeaders = async () => ({ ok: true, apiKey: companionToken("codex-fixture") });
+  return ctx;
+}
+
+test("Codex fallback refreshes automatically, caches the read, and gives live quota priority", async t => {
+  setCodexFallback(t);
+  const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://chatgpt.com/backend-api/wham/usage");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.Authorization, `Bearer ${companionToken("codex-fixture")}`);
+    assert.equal(options.headers["ChatGPT-Account-Id"], "codex-fixture");
+    return Response.json({ rate_limit: { primary_window: companionWindow(18000), secondary_window: companionWindow(604800, 5) } });
+  });
+  const usage = setup(t);
+  const ctx = codexContext();
+  usage.select(ctx, true);
+  await tick();
+  assert.match(usage.segment(ctx), /^80% left ↻ /);
+  assert.match(await usage.details(ctx), /Plan codex 7d: 95% left/);
+  assert.equal(fetch.mock.callCount(), 1);
+
+  usage.begin(ctx);
+  usage.stream(ctx, { provider: ctx.model.provider, api: ctx.model.api, model: ctx.model.id, data: {
+    type: "codex.rate_limits", rate_limits: { primary: { used_percent: 25, window_minutes: 300 } },
+  } });
+  await tick();
+  assert.equal(usage.segment(ctx), "75% left");
+  assert.doesNotMatch(await usage.details(ctx), /Codex plan \(ChatGPT usage\)/);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("Codex fallback skips fresh stream quota and never forwards credentials for proxies or overrides", async t => {
+  setCodexFallback(t);
+  const fetch = t.mock.method(globalThis, "fetch", () => { throw new Error("Unexpected quota lookup"); });
+  const usage = setup(t);
+  const ctx = codexContext();
+  usage.select(ctx, false, true);
+  usage.begin(ctx);
+  usage.stream(ctx, { provider: ctx.model.provider, api: ctx.model.api, model: ctx.model.id, data: {
+    type: "codex.rate_limits", rate_limits: { primary: { used_percent: 40, window_minutes: 300 } },
+  } });
+  await tick();
+  assert.match(await usage.details(ctx), /60% left/);
+  assert.match(await usage.details(codexContext("https://proxy.invalid")), /Nonstandard/);
+  const override = codexContext();
+  override.model.headers = { "ChatGPT-Account-Id": "custom" };
+  assert.match(await usage.details(override), /authentication override/);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 function companionContext() {
   const ctx = context("openai", "https://api.openai.com/v1");
   const auth = { source: "OAuth", auth: { apiKey: companionToken("fixture-account") } };
@@ -256,7 +361,7 @@ test("companion reports shared plan quota and app resets using only the Codex cr
   assert.match(details, /Plan 7d: 90% left/);
   assert.match(details, /App 5h: reset in/);
   assert.doesNotMatch(details, /10% left/);
-  assert.match(usage.segment(ctx), /^Plan 5h 80%/);
+  assert.match(usage.segment(ctx), /^80% left ↻ /);
 });
 
 test("companion is off by default even with two usable logins", async t => {
@@ -334,6 +439,9 @@ test("App Server fixture requires Pi's external account before read and never re
   const file = join(dir, "fake-codex");
   const claims = { "https://api.openai.com/auth": { chatgpt_account_id: "fixture" } };
   const token = `fake.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.fixture`;
+  const instant = Date.now();
+  const payload = { ...codex, rateLimits: { limitId: "codex", primary: { usedPercent: 2, windowDurationMins: 10080,
+    resetsAt: Math.floor(instant / 1000) + 6 * 86400 + 22 * 3600 + 43 * 60 } } };
   await writeFile(file, `#!/usr/bin/env node
     const methods = ['initialize','initialized','account/login/start','account/rateLimits/read'];
     require('node:readline').createInterface({input:process.stdin}).on('line', line => {
@@ -346,12 +454,20 @@ test("App Server fixture requires Pi's external account before read and never re
         return;
       }
       if (id === 2 && (params.chatgptAccountId !== 'fixture' || params.accessToken !== '${token}')) process.exit(2);
-      console.log(JSON.stringify({id,result:id === 3 ? ${JSON.stringify(codex)} : {type:'chatgptAuthTokens'}}));
+      console.log(JSON.stringify({id,result:id === 3 ? ${JSON.stringify(payload)} : {type:'chatgptAuthTokens'}}));
       if (id === 2) console.log(JSON.stringify({method:'account/login/completed',params:{success:true}}));
     });`, { mode: 0o700 });
   const signal = AbortSignal.timeout(5000);
   await assert.rejects(readCodex(file, "opaque", signal));
   const rejected = JSON.stringify(claims).replace("fixture", "rejected");
   await assert.rejects(readCodex(file, `fake.${Buffer.from(rejected).toString("base64url")}.fixture`, signal));
-  assert.deepEqual(await readCodex(file, token, signal), codexMetrics(codex));
+  assert.deepEqual(await readCodex(file, token, signal), codexMetrics(payload));
+
+  setCodexFallback(t, false);
+  process.env.PI_STATUS_BAR_CODEX_BIN = file;
+  const usage = setup(t);
+  const ctx = codexContext();
+  ctx.modelRegistry.getApiKeyAndHeaders = async () => ({ ok: true, apiKey: token });
+  assert.match(await usage.details(ctx), /Manual resets: 2 left/);
+  assert.equal(usage.segment(ctx, instant), "98% left ↻ 6d 22h · 2 resets");
 });
