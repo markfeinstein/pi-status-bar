@@ -191,6 +191,15 @@ test("stock hooks and /status-bar usage work without a layout change", async t =
   assert.equal(messages.pop(), "No active model.");
 });
 
+test("direct OpenAI reports why account quota is unavailable for each authentication mode", async t => {
+  const usage = setup(t);
+  const ctx = context("openai", "https://api.openai.com/v1");
+  assert.match(await usage.details(ctx), /response headers, not account quota/);
+  ctx.modelRegistry.isUsingOAuth = () => true;
+  usage.stop();
+  assert.match(await usage.details(ctx), /Codex App Server applies only to openai-codex/);
+});
+
 test("failures back off without exposing server errors", async t => {
   const usage = setup(t);
   const ctx = context("openrouter", "https://openrouter.ai/api/v1");

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import { renderSegment } from "../segments.ts";
 import { mergeSegmentOptions, parseStatusBarConfig } from "../status-bar-config.ts";
 import { SEP_DOT } from "../icons.ts";
@@ -84,14 +85,14 @@ test("context_pct tokens format omits the percentage", () => {
   assert.equal(stripAnsi(rendered.content), "◫ 12k/200k");
 });
 
-test("context progress shows only the window size with fill and colored end caps on one line", () => {
+test("context progress shows the context icon and window size with fill on one line", () => {
   const options = { context: { format: "progress", progress: { width: 8, fill: "ansi:4", track: "ansi:0", border: "ansi:12", text: "ansi:15" } } } as const;
   const render = (contextPercent: number | null) => renderSegment("context_pct", createSegmentContext(options, {
     contextTokens: contextPercent === null ? null : 73_440, contextWindow: 272_000, contextPercent,
   }));
   const partial = render(27);
-  assert.equal(stripAnsi(partial.content), "[  272k  ]");
-  assert.equal(partial.content, "\x1b[38;5;12m[\x1b[0m\x1b[38;5;15m\x1b[48;5;4m  \x1b[48;5;0m272k  \x1b[0m\x1b[38;5;12m]\x1b[0m");
+  assert.equal(stripAnsi(partial.content), "[ ◫ 272k ]");
+  assert.equal(partial.content, "\x1b[38;5;12m[\x1b[0m\x1b[38;5;15m\x1b[48;5;4m ◫\x1b[48;5;0m 272k \x1b[0m\x1b[38;5;12m]\x1b[0m");
   assert.equal(partial.standalone, true);
   for (const percent of [null, NaN, 0, -10]) {
     assert.doesNotMatch(render(percent).content, /48;5;4m/);
@@ -101,6 +102,14 @@ test("context progress shows only the window size with fill and colored end caps
   assert.equal(renderSegment("context_pct", createSegmentContext(options, {
     contextWindow: 272_000, customCompactionEnabled: true,
   })).visible, false);
+});
+
+test("context progress does not split a wide custom icon at the fill boundary", () => {
+  const content = renderProgressPill("\x1b[31m界\x1b[0m 272k", 25, false, { width: 9, fill: "ansi:4", track: "ansi:0" });
+  assert.equal(stripAnsi(content), "[ 界 272k ]");
+  assert.equal(visibleWidth(content), 11);
+  assert.ok(content.includes("\x1b[48;5;4m \x1b[48;5;0m界"));
+  assert.doesNotMatch(content, /\x1b\[31m/);
 });
 
 test("Nerd Font caps match the fill and track unless an accent is configured", () => {

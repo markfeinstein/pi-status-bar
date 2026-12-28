@@ -414,7 +414,7 @@ test("the default bar shows one-line context progress and only reported provider
     const render = () => runtime.widgets.get("status-bar-top")!.render(180);
     const lines = render();
     assert.equal(lines.length, 1);
-    assert.match(lines[0]!, /272k/);
+    assert.ok(lines[0]!.includes(`${NERD_ICONS.context} 272k`) || lines[0]!.includes("◫ 272k"));
     assert.doesNotMatch(lines.join("\n"), /27%|API req/);
 
     fake.handlers.get("before_provider_request")?.({}, ctx);
@@ -461,9 +461,9 @@ test("the single-row context progress pill stays separate and wraps intact", asy
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
     const widget = () => runtime.widgets.get("status-bar-top")!;
-    assert.deepEqual(strip(widget().render(30)), [" 界 | [  272k  ] | R "]);
+    assert.deepEqual(strip(widget().render(30)), [" 界 | [ ◫ 272k ] | R "]);
     assert.deepEqual(strip(widget().render(12)), [" 界 "]);
-    assert.deepEqual(strip(runtime.footer!.render(12)), [" [  272k  ] ", " R "]);
+    assert.deepEqual(strip(runtime.footer!.render(12)), [" [ ◫ 272k ] ", " R "]);
     for (let width = 0; width <= 30; width++) {
       for (const line of [...widget().render(width), ...runtime.footer!.render(width)]) {
         assert.ok(visibleWidth(line) <= width);
@@ -481,7 +481,7 @@ test("the single-row context progress pill stays separate and wraps intact", asy
     assert.equal(lines.length, 1);
     assert.equal(lines[0]!.split(PILL_LEFT_CAP).length - 1, 2, "neighbors keep separate ordinary pills");
     assert.equal(lines[0]!.split(PILL_RIGHT_CAP).length - 1, 2);
-    assert.ok(lines[0]!.includes("[  272k  ]"), "the progress pill keeps its own caps");
+    assert.ok(lines[0]!.includes("[ ◫ 272k ]"), "the progress pill keeps its own caps");
   } finally {
     await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
     restoreEnv();

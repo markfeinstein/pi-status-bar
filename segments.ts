@@ -431,8 +431,9 @@ const contextPctSegment: StatusLineSegment = {
     const format = ctx.options.context?.format ?? "full";
     if (format === "progress") {
       if (!Number.isFinite(contextWindow) || contextWindow <= 0) return { content: "", visible: false };
+      const label = withIcon(getIcons().context, formatTokens(contextWindow));
       return {
-        content: renderProgressPill(formatTokens(contextWindow), contextPercent, hasNerdFonts(), ctx.options.context?.progress),
+        content: renderProgressPill(label, contextPercent, hasNerdFonts(), ctx.options.context?.progress),
         visible: true,
         standalone: true,
       };

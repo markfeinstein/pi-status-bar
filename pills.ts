@@ -1,6 +1,7 @@
 // Pill rendering: wrap status segments in rounded half-circle caps with a
 // solid background fill. Rounded caps require a Nerd Font. Colors may use
 // truecolor hex values, ANSI palette indexes, or named terminal color slots.
+import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
 import { ansi } from "./colors.ts";
 import type { ContextProgressOptions } from "./types.ts";
 
@@ -67,23 +68,36 @@ function fgAnsi(color: string): string {
     : ansi.getFgAnsi256(paletteIndex);
 }
 
-/** Render a single-row progress track around a size-only ASCII label. */
+const progressLabelGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** Render a single-row progress track, keeping wide icons and graphemes intact. */
 export function renderProgressPill(label: string, percent: number | null, nerdFonts: boolean, options: ContextProgressOptions = {}): string {
-  const width = Math.max(options.width ?? 10, label.length + 2);
+  const plainLabel = stripTerminalSequences(label).replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+  const labelWidth = visibleWidth(plainLabel);
+  const width = Math.max(options.width ?? 10, labelWidth + 2);
   const fraction = percent !== null && Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : 0;
-  const filled = Math.floor(width * fraction);
+  const target = Math.floor(width * fraction);
   const fillColor = options.fill ?? "#2e71cf";
   const trackColor = options.track ?? "#263249";
   const textColor = options.text ?? "terminal:bright-white";
-  const leftPadding = Math.floor((width - label.length) / 2);
-  const body = " ".repeat(leftPadding) + label + " ".repeat(width - label.length - leftPadding);
+  const leftPadding = Math.floor((width - labelWidth) / 2);
+  const body = " ".repeat(leftPadding) + plainLabel + " ".repeat(width - labelWidth - leftPadding);
+  let filled = 0;
+  let fillEnd = 0;
+  for (const { segment, index } of progressLabelGraphemes.segment(body)) {
+    if (filled === target) break;
+    const next = filled + visibleWidth(segment);
+    if (next > target) break;
+    filled = next;
+    fillEnd = index + segment.length;
+  }
   const reset = ansi.reset;
   const cap = (glyph: string, bodyColor: string) => {
     const color = options.border ?? (nerdFonts ? bodyColor : textColor);
     return color === TERMINAL_BACKGROUND ? " " : `${fgAnsi(color)}${glyph}${reset}`;
   };
-  const filledBody = filled ? bgAnsi(fillColor) + body.slice(0, filled) : "";
-  const unfilledBody = filled < width ? bgAnsi(trackColor) + body.slice(filled) : "";
+  const filledBody = filled ? bgAnsi(fillColor) + body.slice(0, fillEnd) : "";
+  const unfilledBody = filled < width ? bgAnsi(trackColor) + body.slice(fillEnd) : "";
   return cap(nerdFonts ? PILL_LEFT_CAP : "[", filled ? fillColor : trackColor)
     + fgAnsi(textColor) + filledBody + unfilledBody + reset
     + cap(nerdFonts ? PILL_RIGHT_CAP : "]", filled === width ? fillColor : trackColor);

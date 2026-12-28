@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- **Context progress pill** — The default preset shows a compact, single-line progress pill. The label shows only the context window size; the background fill shows usage. End-cap color, fill, track, text, and width are configurable. Set `statusBar.context.format` to `"tokens"` for a plain `used/window` display.
+- **Context progress pill** — The default preset shows a compact, single-line progress pill. The label shows the context icon and window size; the background fill shows usage. End-cap color, fill, track, text, and width are configurable. Set `statusBar.context.format` to `"tokens"` for a plain `used/window` display.
 - **Provider usage** — The default preset displays available provider-reported quota or balance, including a reset countdown where reported. Use `/status-bar usage` for all readings.
 - **Named terminal pill colors** — Use `terminal:background`, `terminal:foreground`, standard terminal color names, or `terminal:bright-*` variants so pills inherit the active terminal palette without copying RGB values. Terminal-background text uses reverse video for palette-native contrast.
 - **Process-local pill foreground** — Set `POWERLINE_PILL_FOREGROUND` to a validated hex, ANSI palette, or `default` value when a launcher needs to select foreground ink for the active terminal appearance.
