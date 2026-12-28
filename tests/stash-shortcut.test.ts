@@ -390,6 +390,64 @@ async function renderSecondaryOverflowFooter(secondaryOverflow: string | undefin
   }
 }
 
+test("the outlined context window aligns with neighboring cells and can wrap intact", async () => {
+  const root = mkdtempSync(join(tmpdir(), "status-bar-context-progress-"));
+  const settings = {
+    welcome: false, pills: false, separator: "pipe", secondaryOverflow: "wrap",
+    context: { format: "progress", progress: { width: 8 } },
+    layout: { left: ["custom:left"], right: ["context_pct", "custom:right"], secondary: [] },
+    customItems: [{ id: "left" }, { id: "right" }],
+  };
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: settings }));
+  const footerData: ReadonlyFooterDataProvider = {
+    getGitBranch: () => null,
+    getExtensionStatuses: () => new Map([["left", "界"], ["right", "R"]]),
+    getAvailableProviderCount: () => 0,
+    onBranchChange: () => () => {},
+  };
+  const { extension, restoreEnv } = await loadStatusBar(root);
+  const fake = createFakePi();
+  const runtime = createCtx({ cwd: root, footerData });
+  Object.assign(runtime.ctx, { getContextUsage: () => ({ tokens: 73_440, contextWindow: 272_000, percent: 27 }) });
+  const strip = (rows: string[]) => rows.map((row) => row.replace(/\x1b\[[0-9;]*m/g, ""));
+  try {
+    extension(fake.pi);
+    await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
+    const widget = () => runtime.widgets.get("status-bar-top")!;
+    assert.deepEqual(strip(widget().render(30)), [
+      "      ╭────────╮",
+      " 界 | │  272k  │ | R ",
+      "      ╰────────╯",
+    ]);
+    assert.deepEqual(strip(widget().render(12)), [" 界 "]);
+    assert.deepEqual(strip(runtime.footer!.render(12)), [" ╭────────╮", " │  272k  │ ", " ╰────────╯", " R "]);
+    for (let width = 0; width <= 30; width++) {
+      for (const line of [...widget().render(width), ...runtime.footer!.render(width)]) {
+        assert.ok(visibleWidth(line) <= width);
+      }
+    }
+
+    writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: {
+      ...settings,
+      pills: true,
+      pillBackground: "#243048",
+      pillGroups: [["custom:left", "context_pct", "custom:right"]],
+    } }));
+    await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
+    const [top, middle, bottom] = strip(widget().render(40));
+    assert.ok(top && middle && bottom);
+    assert.equal(middle.split(PILL_LEFT_CAP).length - 1, 2, "neighbors keep separate ordinary pills");
+    assert.equal(middle.split(PILL_RIGHT_CAP).length - 1, 2);
+    const offset = visibleWidth(middle.slice(0, middle.indexOf("│")));
+    assert.equal(top.indexOf("╭"), offset);
+    assert.equal(bottom.indexOf("╰"), offset);
+  } finally {
+    await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
+    restoreEnv();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the renamed commands migrate previous project settings and state", async () => {
   const root = mkdtempSync(join(tmpdir(), "status-bar-migration-"));
   const legacyState = join(root, "powerline-footer");

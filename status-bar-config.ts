@@ -412,9 +412,25 @@ function normalizeSegmentOptions(raw: Record<string, unknown>): StatusLineSegmen
   }
 
   if (isRecord(raw.context)) {
-    options.context = {
-      ...(raw.context.format === "full" || raw.context.format === "tokens" || raw.context.format === "percent" ? { format: raw.context.format } : {}),
-    };
+    const { format, progress } = raw.context;
+    options.context = {};
+    if (format === "full" || format === "tokens" || format === "percent" || format === "progress") {
+      options.context.format = format;
+    }
+    if (isRecord(progress)) {
+      const { width } = progress;
+      const border = normalizePillIconForeground(progress.border, "");
+      const fill = normalizePillColor(progress.fill, "");
+      const track = normalizePillColor(progress.track, "");
+      const text = normalizePillIconForeground(progress.text, "");
+      options.context.progress = {
+        ...(typeof width === "number" && Number.isInteger(width) && width >= 6 && width <= 40 ? { width } : {}),
+        ...(border ? { border } : {}),
+        ...(fill ? { fill } : {}),
+        ...(track ? { track } : {}),
+        ...(text ? { text } : {}),
+      };
+    }
   }
 
   if (isRecord(raw.cache_read)) {

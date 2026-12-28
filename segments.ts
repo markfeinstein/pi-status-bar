@@ -7,6 +7,7 @@ import { fg, applyColor } from "./theme.ts";
 import { getIcons, SEP_DOT, getThinkingText } from "./icons.ts";
 import { formatUsdCost } from "./currency-rates.ts";
 import { getGitRemoteHost } from "./git-status.ts";
+import { renderProgressPill } from "./pills.ts";
 import type { IconSet } from "./icons.ts";
 import type { GitHost } from "./git-status.ts";
 
@@ -426,10 +427,17 @@ const contextPctSegment: StatusLineSegment = {
   render(ctx) {
     if (ctx.customCompactionEnabled) return { content: "", visible: false };
 
-    const icons = getIcons();
     const { contextTokens, contextPercent, contextWindow } = ctx;
-
     const format = ctx.options.context?.format ?? "full";
+    if (format === "progress") {
+      if (!Number.isFinite(contextWindow) || contextWindow <= 0) return { content: "", visible: false };
+      return {
+        ...renderProgressPill(formatTokens(contextWindow), contextPercent, ctx.options.context?.progress),
+        visible: true,
+      };
+    }
+
+    const icons = getIcons();
     const percentOnly = format === "percent";
     const tokensOnly = format === "tokens";
     const hasKnownUsage = contextTokens !== null && contextPercent !== null;

@@ -2,6 +2,7 @@
 // solid background fill. Rounded caps require a Nerd Font. Colors may use
 // truecolor hex values, ANSI palette indexes, or named terminal color slots.
 import { ansi } from "./colors.ts";
+import type { ContextProgressOptions } from "./types.ts";
 
 /** Left rounded cap (nf-ple-left_half_circle_thick, U+E0B6). */
 export const PILL_LEFT_CAP = "\uE0B6";
@@ -64,6 +65,28 @@ function fgAnsi(color: string): string {
   return paletteIndex === null
     ? ansi.getFgAnsi(...hexToRgb(color))
     : ansi.getFgAnsi256(paletteIndex);
+}
+
+/** Render a size-only ASCII label inside a rounded, three-row progress outline. */
+export function renderProgressPill(label: string, percent: number | null, options: ContextProgressOptions = {}) {
+  const width = Math.max(options.width ?? 14, label.length + 2);
+  const fraction = percent !== null && Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : 0;
+  const filled = Math.floor(width * fraction);
+  const fill = bgAnsi(options.fill ?? "#2e71cf");
+  const track = bgAnsi(options.track ?? "#263249");
+  const border = fgAnsi(options.border ?? "terminal:bright-blue");
+  const ink = fgAnsi(options.text ?? "terminal:bright-white");
+  const leftPadding = Math.floor((width - label.length) / 2);
+  const body = " ".repeat(leftPadding) + label + " ".repeat(width - label.length - leftPadding);
+  const reset = ansi.reset;
+  const stroke = "─".repeat(width);
+  return {
+    content: `${border}│${ink}${filled ? fill + body.slice(0, filled) : ""}${filled < width ? track + body.slice(filled) : ""}${reset}${border}│${reset}`,
+    outline: {
+      top: `${border}╭${stroke}╮${reset}`,
+      bottom: `${border}╰${stroke}╯${reset}`,
+    },
+  };
 }
 
 function stripSgr(text: string): string {

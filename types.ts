@@ -87,6 +87,15 @@ export type StatusLinePreset =
   | "nerd"
   | "ascii";
 
+export interface ContextProgressOptions {
+  /** Width in terminal cells inside the border. */
+  width?: number;
+  border?: string;
+  fill?: string;
+  track?: string;
+  text?: string;
+}
+
 // Per-segment options
 export interface StatusLineSegmentOptions {
   model?: { showThinkingLevel?: boolean; display?: "name" | "qualified" };
@@ -109,7 +118,7 @@ export interface StatusLineSegmentOptions {
   };
   time?: { format?: "12h" | "24h"; showSeconds?: boolean };
   cost?: { subscriptionDisplay?: "subscription" | "reported-cost" | "both"; currency?: CostCurrencyCode };
-  context?: { format?: "full" | "tokens" | "percent" };
+  context?: { format?: "full" | "tokens" | "percent" | "progress"; progress?: ContextProgressOptions };
   cache_read?: { format?: "tokens" | "percent" | "both" | "request" | "session-request" };
 }
 
@@ -248,6 +257,8 @@ export interface RenderedSegment {
   visible: boolean;
   /** Optional pill color lookup key for state-aware segment backgrounds. */
   pillColorKey?: string;
+  /** Rows that decorate this segment's middle line. All three have equal visible width. */
+  outline?: { top: string; bottom: string };
 }
 
 // Segment definition

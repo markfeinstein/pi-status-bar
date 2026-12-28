@@ -9,7 +9,7 @@ import { CURSOR_MARKER, isKeyRelease, type AutocompleteProvider, type SelectItem
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 
-import type { ColorScheme, SegmentContext, StatusLinePreset, StatusLineSegmentId, StatusLineSeparatorStyle } from "./types.ts";
+import type { ColorScheme, RenderedSegment, SegmentContext, StatusLinePreset, StatusLineSegmentId, StatusLineSeparatorStyle } from "./types.ts";
 import type { StatusBarConfig } from "./status-bar-config.ts";
 import { BashTranscriptStore } from "./bash-mode/transcript.ts";
 import {
@@ -1119,45 +1119,40 @@ export function renderFastStatusBarEditor(
 // Status Line Builder
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Render a single segment and return its content with width. */
-function renderSegmentWithWidth(
-  segId: StatusLineSegmentId,
-  ctx: SegmentContext,
-): { content: string; width: number; visible: boolean; pillColorKey?: string } {
-  const rendered = renderSegment(segId, ctx);
-  if (!rendered.visible || !rendered.content) {
-    return { content: "", width: 0, visible: false };
-  }
-  return {
-    content: rendered.content,
-    width: visibleWidth(rendered.content),
-    visible: true,
-    ...(rendered.pillColorKey ? { pillColorKey: rendered.pillColorKey } : {}),
+type RenderedStatusUnit = Omit<RenderedSegment, "visible" | "pillColorKey"> & {
+  width: number;
+  pillParts?: readonly PillSegment[];
+};
+type StatusPart = Omit<RenderedSegment, "visible"> & { id: StatusLineSegmentId; width: number };
+
+function buildRenderedStatusUnits(parts: readonly StatusPart[]): RenderedStatusUnit[] {
+  if (!config.pills) return [...parts];
+
+  const units: RenderedStatusUnit[] = [];
+  let plain: StatusPart[] = [];
+  const foreground = resolvePillForeground(config.pillForeground);
+  const flushPills = () => {
+    if (plain.length === 0) return;
+    for (const pillParts of buildPillUnits(
+      plain, config.pillGroups, config.pillColors, config.pillBackground,
+      config.pillTextColors, foreground, config.pillIconColors, config.pillIconForeground,
+    )) {
+      const content = wrapInPillGroup(pillParts, config.bold);
+      units.push({ content, width: visibleWidth(content), pillParts });
+    }
+    plain = [];
   };
-}
-
-type RenderedStatusUnit = { content: string; width: number; pillParts?: readonly PillSegment[] };
-
-function buildRenderedStatusUnits(
-  parts: readonly { id: string; content: string; width: number; pillColorKey?: string }[],
-): RenderedStatusUnit[] {
-  if (!config.pills) {
-    return parts.map(({ content, width }) => ({ content, width }));
+  for (const part of parts) {
+    if (part.outline) {
+      // An outlined unit owns its box and must not be merged into an ordinary pill.
+      flushPills();
+      units.push(part);
+    } else {
+      plain.push(part);
+    }
   }
-
-  return buildPillUnits(
-    parts,
-    config.pillGroups,
-    config.pillColors,
-    config.pillBackground,
-    config.pillTextColors,
-    resolvePillForeground(config.pillForeground),
-    config.pillIconColors,
-    config.pillIconForeground,
-  ).map((pillParts) => {
-    const content = wrapInPillGroup(pillParts, config.bold);
-    return { content, width: visibleWidth(content), pillParts };
-  });
+  flushPills();
+  return units;
 }
 
 function fitRenderedStatusUnit(unit: RenderedStatusUnit, maxWidth: number): RenderedStatusUnit | null {
@@ -1174,21 +1169,27 @@ function fitRenderedStatusUnit(unit: RenderedStatusUnit, maxWidth: number): Rend
   return null;
 }
 
-/** Build one status row from pre-rendered segments or pill units. */
-function buildContentFromParts(
-  parts: readonly string[],
-  separatorStyle: StatusLineSeparatorStyle,
-): string {
-  if (parts.length === 0) return "";
-
-  const separator = config.pills
-    ? " "
-    : ` ${getFgAnsiCode("sep")}${getSeparator(separatorStyle).left}${ansi.reset} `;
+/** Keep ordinary units on the middle line of any outlined units. */
+function renderStatusRow(units: readonly RenderedStatusUnit[], separator: string, separatorWidth: number): string[] {
+  if (units.length === 0) return [];
   const padding = " ".repeat(config.padding);
-  return padding + parts.join(separator) + ansi.reset + padding;
+  const middle = padding + units.map((unit) => unit.content).join(separator) + ansi.reset + padding;
+  let top = "";
+  let bottom = "";
+  let gap = config.padding;
+  for (const unit of units) {
+    if (unit.outline) {
+      top += " ".repeat(gap) + unit.outline.top;
+      bottom += " ".repeat(gap) + unit.outline.bottom;
+      gap = separatorWidth;
+    } else {
+      gap += unit.width + separatorWidth;
+    }
+  }
+  return top ? [top, middle, bottom] : [middle];
 }
 
-type ResponsiveLayout = { topContent: string; secondaryLines: string[] };
+type ResponsiveLayout = { topLines: string[]; secondaryLines: string[] };
 
 /**
  * Responsive segment layout - fits segments into the top bar and overflows to
@@ -1202,30 +1203,22 @@ function computeResponsiveLayout(
   availableWidth: number,
 ): ResponsiveLayout {
   const separatorStyle = config.separator ?? presetDef.separator;
-  const separatorWidth = config.pills ? 1 : visibleWidth(getSeparator(separatorStyle).left) + 2;
+  const separator = config.pills ? " " : ` ${getFgAnsiCode("sep")}${getSeparator(separatorStyle).left}${ansi.reset} `;
+  const separatorWidth = visibleWidth(separator);
 
-  const renderedParts: { id: string; content: string; width: number; pillColorKey?: string }[] = [];
-  for (const segmentId of allSegmentIds) {
-    const { content, width, visible, pillColorKey } = renderSegmentWithWidth(segmentId, ctx);
-    if (visible) {
-      renderedParts.push({
-        id: segmentId,
-        content,
-        width,
-        ...(pillColorKey ? { pillColorKey } : {}),
-      });
-    }
+  const renderedParts: StatusPart[] = [];
+  for (const id of allSegmentIds) {
+    const { visible, ...part } = renderSegment(id, ctx);
+    if (visible && part.content) renderedParts.push({ id, ...part, width: visibleWidth(part.content) });
   }
 
   const renderedUnits = buildRenderedStatusUnits(renderedParts);
-  if (renderedUnits.length === 0) {
-    return { topContent: "", secondaryLines: [] };
-  }
+  if (renderedUnits.length === 0) return { topLines: [], secondaryLines: [] };
 
   // Reserve the configured outer padding on both edges of every row.
   const baseOverhead = 2 * config.padding;
   let currentWidth = baseOverhead;
-  const topUnits: string[] = [];
+  const topUnits: RenderedStatusUnit[] = [];
   const overflowUnits: RenderedStatusUnit[] = [];
   let overflow = false;
 
@@ -1233,7 +1226,7 @@ function computeResponsiveLayout(
     const separator = topUnits.length > 0 ? separatorWidth : 0;
     const fitted = !overflow ? fitRenderedStatusUnit(unit, availableWidth - currentWidth - separator) : null;
     if (fitted !== null) {
-      topUnits.push(fitted.content);
+      topUnits.push(fitted);
       currentWidth += separator + fitted.width;
     } else {
       overflow = true;
@@ -1244,7 +1237,7 @@ function computeResponsiveLayout(
   // Drop mode hides every non-fitting unit. Wrap mode starts another row and
   // skips only a unit that cannot fit on an otherwise empty row.
   const wrap = config.secondaryOverflow === "wrap";
-  const secondaryRows: string[][] = wrap ? [[]] : [];
+  const secondaryRows: RenderedStatusUnit[][] = wrap ? [[]] : [];
   let secondaryWidth = baseOverhead;
 
   for (const unit of overflowUnits) {
@@ -1260,15 +1253,13 @@ function computeResponsiveLayout(
       fitted = fitRenderedStatusUnit(unit, availableWidth - secondaryWidth);
     }
     if (fitted === null) continue;
-    row.push(fitted.content);
+    row.push(fitted);
     secondaryWidth += separator + fitted.width;
   }
 
   return {
-    topContent: buildContentFromParts(topUnits, separatorStyle),
-    secondaryLines: secondaryRows
-      .filter((row) => row.length > 0)
-      .map((row) => buildContentFromParts(row, separatorStyle)),
+    topLines: renderStatusRow(topUnits, separator, separatorWidth),
+    secondaryLines: secondaryRows.flatMap((row) => renderStatusRow(row, separator, separatorWidth)),
   };
 }
 
@@ -3168,7 +3159,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
       if (!isStaleExtensionContextError(error)) throw error;
       currentCtx = null;
       lastLayoutWidth = width;
-      lastLayoutResult = { topContent: "", secondaryLines: [] };
+      lastLayoutResult = { topLines: [], secondaryLines: [] };
       lastLayoutTimestamp = now;
       layoutDirty = false;
       forceNextLayoutRecompute = false;
@@ -3205,8 +3196,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
   function renderStatusBarPrimaryLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
 
-    const layout = getResponsiveLayout(width, theme);
-    return layout.topContent ? [layout.topContent] : [];
+    return [...getResponsiveLayout(width, theme).topLines];
   }
 
   function renderStatusBarSecondaryLines(width: number, theme: Theme): string[] {
