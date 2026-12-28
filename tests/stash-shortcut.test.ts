@@ -537,7 +537,7 @@ test("quota keeps the context memory pill in the left-hand segment order", async
     await new Promise<void>(resolve => setImmediate(resolve));
     const widget = runtime.widgets.get("status-bar-top")!;
     const plain = (width: number) => widget.render(width).join("\n").replace(/\x1b\[[0-9;]*m/g, "");
-    assert.match(plain(50), /^ L \| \[◫ 73% left\] \| R +3% used +$/);
+    assert.match(plain(50), /^ L \| \[◫ 73% left\] \| R +Quota 97% left +$/);
     assert.equal(plain(14), " [◫ 73% left] ");
     for (let width = 0; width <= 50; width++) assert.ok(visibleWidth(plain(width)) <= width);
   } finally {
