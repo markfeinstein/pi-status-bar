@@ -91,8 +91,9 @@ test("context progress shows the context icon and window size with fill on one l
     contextTokens: contextPercent === null ? null : 73_440, contextWindow: 272_000, contextPercent,
   }));
   const partial = render(25);
-  assert.equal(stripAnsi(partial.content), "[ ◫ 272k ]");
-  assert.equal(partial.content, "\x1b[38;5;12m[\x1b[0m\x1b[38;5;15m\x1b[48;5;4m ◫\x1b[48;5;0m 272k \x1b[0m\x1b[38;5;12m]\x1b[0m");
+  assert.equal(stripAnsi(partial.content), "[◫ 272k]");
+  assert.match(partial.content, /\x1b\[48;5;4m◫\x1b\[0m/);
+  assert.match(partial.content, /\x1b\[48;5;0m 272k\x1b\[0m/);
   assert.equal(partial.standalone, true);
   for (const percent of [null, NaN, 0, -10]) {
     assert.doesNotMatch(render(percent).content, /48;5;4m/);
@@ -104,35 +105,41 @@ test("context progress shows the context icon and window size with fill on one l
   })).visible, false);
 });
 
-test("context progress changes below 10% without adding a cell or obscuring the label", () => {
+test("context progress fills the leading cap before the label, without adding padding", () => {
   const style = { fill: "ansi:4", track: "ansi:0" };
   const empty = renderProgressPill("◫ 272k", 0, false, style);
   const early = renderProgressPill("◫ 272k", 2.5, false, style);
-  const later = renderProgressPill("◫ 272k", 8, false, style);
-  assert.equal(stripAnsi(empty), "[  ◫ 272k  ]");
-  assert.equal(stripAnsi(early), "[▎ ◫ 272k  ]");
-  assert.equal(stripAnsi(later), "[▊ ◫ 272k  ]");
-  for (const content of [empty, early, later]) assert.equal(visibleWidth(content), 12);
+  const later = renderProgressPill("◫ 272k", 25, false, style);
+  assert.match(empty, /\x1b\[48;5;0m\[/);
+  assert.match(early, /\x1b\[48;5;4m\[/);
+  assert.doesNotMatch(early, /\x1b\[48;5;4m◫/);
+  assert.match(later, /\x1b\[48;5;4m◫/);
+  for (const content of [empty, early, later]) {
+    assert.equal(stripAnsi(content), "[◫ 272k]");
+    assert.equal(visibleWidth(content), 8);
+  }
+  assert.equal(visibleWidth(renderProgressPill("◫ 272k", 0, false, { width: 10 })), 10);
 });
 
 test("context progress does not split a wide custom icon at the fill boundary", () => {
   const content = renderProgressPill("\x1b[31m界\x1b[0m 272k", 25, false, { width: 9, fill: "ansi:4", track: "ansi:0" });
-  assert.equal(stripAnsi(content), "[ 界 272k ]");
-  assert.equal(visibleWidth(content), 11);
-  assert.ok(content.includes("\x1b[48;5;4m \x1b[48;5;0m界"));
+  assert.equal(stripAnsi(content), "[界 272k]");
+  assert.equal(visibleWidth(content), 9);
+  assert.match(content, /\x1b\[48;5;0m界/);
+  assert.doesNotMatch(content, /\x1b\[48;5;4m界/);
   assert.doesNotMatch(content, /\x1b\[31m/);
 });
 
-test("Nerd Font caps match the fill and track unless an accent is configured", () => {
+test("Nerd Font caps fill from left to right, with optional accents on the empty caps", () => {
   const style = { fill: "ansi:4", track: "ansi:0" };
-  assert.equal(stripAnsi(renderProgressPill("272k", 27, true, style)), `${PILL_LEFT_CAP}  ▋272k   ${PILL_RIGHT_CAP}`);
-  for (const [percent, left, right] of [[0, 0, 0], [27, 4, 0], [100, 4, 4]] as const) {
+  assert.equal(stripAnsi(renderProgressPill("272k", 27, true, style)), `${PILL_LEFT_CAP}272k${PILL_RIGHT_CAP}`);
+  for (const [percent, left, right] of [[0, 0, 0], [1, 4, 0], [99, 4, 0], [100, 4, 4]] as const) {
     const content = renderProgressPill("272k", percent, true, style);
     assert.ok(content.startsWith(`\x1b[38;5;${left}m${PILL_LEFT_CAP}`));
     assert.ok(content.endsWith(`\x1b[38;5;${right}m${PILL_RIGHT_CAP}\x1b[0m`));
   }
   const accented = renderProgressPill("272k", 27, true, { ...style, border: "ansi:12" });
-  assert.ok(accented.startsWith(`\x1b[38;5;12m${PILL_LEFT_CAP}`));
+  assert.ok(accented.startsWith(`\x1b[38;5;4m${PILL_LEFT_CAP}`));
   assert.ok(accented.endsWith(`\x1b[38;5;12m${PILL_RIGHT_CAP}\x1b[0m`));
 });
 

@@ -89,9 +89,9 @@ export type StatusLinePreset =
   | "ascii";
 
 export interface ContextProgressOptions {
-  /** Width in terminal cells between the end caps. */
+  /** Minimum width in terminal cells, including the end caps. */
   width?: number;
-  /** Optional accent color for the end caps. */
+  /** Optional accent color for empty rounded caps or bracket text. */
   border?: string;
   fill?: string;
   track?: string;
@@ -227,6 +227,7 @@ export interface SegmentContext {
   contextPercent: number | null;
   contextWindow: number;
   contextApproximate: boolean;
+  contextProgressTheme?: { fill?: string; track?: string; fillText?: string; trackText?: string; bold?: boolean };
   customCompactionEnabled: boolean;
   usingSubscription: boolean;
   /** Force token input/output/cache segments to render even when their value is zero. */

@@ -69,21 +69,28 @@ function fgAnsi(color: string): string {
 }
 
 const progressLabelGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const partialFill = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
 
-/** Render a single-row progress track, keeping wide icons and graphemes intact. */
-export function renderProgressPill(label: string, percent: number | null, nerdFonts: boolean, options: ContextProgressOptions = {}): string {
+/** Render a single-row progress track with the two caps counted as cells. */
+export function renderProgressPill(label: string, percent: number | null, nerdFonts: boolean, options: ContextProgressOptions = {},
+  theme: Partial<{ fill: string; track: string; fillText: string; trackText: string; bold: boolean }> = {}): string {
   const plainLabel = stripTerminalSequences(label).replace(/[\x00-\x1f\x7f-\x9f]/g, "");
   const labelWidth = visibleWidth(plainLabel);
-  const width = Math.max(options.width ?? 10, labelWidth + 2);
+  const left = nerdFonts ? PILL_LEFT_CAP : "[";
+  const right = nerdFonts ? PILL_RIGHT_CAP : "]";
+  const capWidth = visibleWidth(left) + visibleWidth(right);
+  const width = Math.max(options.width ?? 0, labelWidth + capWidth);
+  const bodyWidth = width - capWidth;
   const fraction = percent !== null && Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : 0;
-  const eighths = fraction > 0 ? Math.max(1, Math.floor(width * 8 * fraction)) : 0;
-  const target = Math.floor(eighths / 8);
-  const fillColor = options.fill ?? "#2e71cf";
-  const trackColor = options.track ?? "#263249";
-  const textColor = options.text ?? "terminal:bright-white";
-  const leftPadding = Math.floor((width - labelWidth) / 2);
-  const body = " ".repeat(leftPadding) + plainLabel + " ".repeat(width - labelWidth - leftPadding);
+  // A nonempty window lights the leading cap first; the trailing cap stays
+  // unfilled until 100%. The label then advances one grapheme at a time.
+  const progress = fraction === 1 ? width : fraction > 0 ? Math.max(1, Math.min(width - 1, Math.round(width * fraction))) : 0;
+  const target = Math.max(0, Math.min(bodyWidth, progress - visibleWidth(left)));
+  const fillColor = options.fill ?? theme.fill ?? "terminal:bright-blue";
+  const trackColor = options.track ?? theme.track ?? "terminal:bright-black";
+  const fillText = options.text ?? theme.fillText ?? "terminal:black";
+  const trackText = options.text ?? theme.trackText ?? TERMINAL_FOREGROUND;
+  const leftPadding = Math.floor((bodyWidth - labelWidth) / 2);
+  const body = " ".repeat(leftPadding) + plainLabel + " ".repeat(bodyWidth - labelWidth - leftPadding);
   let filled = 0;
   let fillEnd = 0;
   for (const { segment, index } of progressLabelGraphemes.segment(body)) {
@@ -94,22 +101,25 @@ export function renderProgressPill(label: string, percent: number | null, nerdFo
     fillEnd = index + segment.length;
   }
   const reset = ansi.reset;
-  const cap = (glyph: string, bodyColor: string) => {
-    const color = options.border ?? (nerdFonts ? bodyColor : textColor);
-    return color === TERMINAL_BACKGROUND ? " " : `${fgAnsi(color)}${glyph}${reset}`;
+  const bold = theme.bold ? "\x1b[1m" : "";
+  const paint = (text: string, bg: string, fg: string, weight = "") => {
+    if (!text) return "";
+    if (fg === TERMINAL_BACKGROUND && bg !== TERMINAL_BACKGROUND) {
+      return `${fgAnsi(bg)}\x1b[7m${weight}${text}${reset}`;
+    }
+    return `${fgAnsi(fg === TERMINAL_BACKGROUND ? TERMINAL_FOREGROUND : fg)}${bgAnsi(bg)}${weight}${text}${reset}`;
   };
-  const filledBody = filled ? bgAnsi(fillColor) + body.slice(0, fillEnd) : "";
-  // Use a fractional block in a blank cell only, never over the icon or label.
-  // That makes the first few percent visible without changing the pill width.
-  const inPadding = fillEnd < leftPadding || fillEnd >= leftPadding + plainLabel.length;
-  const edge = filled === target && inPadding && body[fillEnd] === " " && fillColor !== TERMINAL_BACKGROUND
-    ? partialFill[eighths % 8] : "";
-  const unfilledBody = filled < width
-    ? bgAnsi(trackColor) + (edge ? fgAnsi(fillColor) + edge + fgAnsi(textColor) : "") + body.slice(fillEnd + (edge ? 1 : 0))
-    : "";
-  return cap(nerdFonts ? PILL_LEFT_CAP : "[", filled || edge ? fillColor : trackColor)
-    + fgAnsi(textColor) + filledBody + unfilledBody + reset
-    + cap(nerdFonts ? PILL_RIGHT_CAP : "]", filled === width ? fillColor : trackColor);
+  const cap = (glyph: string, active: boolean) => {
+    const bg = active ? fillColor : trackColor;
+    const fg = active ? fillText : trackText;
+    if (!nerdFonts) return paint(glyph, bg, options.border ?? fg);
+    const color = active ? bg : options.border ?? bg;
+    return `${fgAnsi(color === TERMINAL_BACKGROUND ? TERMINAL_FOREGROUND : color)}${glyph}${reset}`;
+  };
+  return cap(left, progress > 0)
+    + paint(body.slice(0, fillEnd), fillColor, fillText, bold)
+    + paint(body.slice(fillEnd), trackColor, trackText, bold)
+    + cap(right, progress === width);
 }
 
 function stripSgr(text: string): string {

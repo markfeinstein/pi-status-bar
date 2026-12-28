@@ -417,10 +417,11 @@ test("the default bar shows one-line context progress and only reported provider
     assert.equal(lines.length, 1);
     assert.ok(lines[0]!.includes(`${NERD_ICONS.context} 272k`) || lines[0]!.includes("◫ 272k"));
     assert.doesNotMatch(lines.join("\n"), /2\.5%|API req/);
-    assert.match(lines[0]!, /▎/);
-    percent = 8;
+    assert.ok(lines[0]!.includes(`\x1b[38;5;12m${PILL_LEFT_CAP}`), "the leading cap uses the same terminal palette as regular pills");
+    assert.ok(lines[0]!.includes(`\x1b[38;5;8m${PILL_RIGHT_CAP}`));
+    percent = 100;
     await fake.handlers.get("turn_end")?.({}, ctx);
-    assert.match(render()[0]!, /▊/);
+    assert.ok(render()[0]!.includes(`\x1b[38;5;12m${PILL_RIGHT_CAP}`));
     assert.equal(visibleWidth(render()[0]!), visibleWidth(lines[0]!));
 
     fake.handlers.get("before_provider_request")?.({}, ctx);
@@ -467,9 +468,9 @@ test("the single-row context progress pill stays separate and wraps intact", asy
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
     const widget = () => runtime.widgets.get("status-bar-top")!;
-    assert.deepEqual(strip(widget().render(30)), [" 界 | [ ◫ 272k ] | R "]);
+    assert.deepEqual(strip(widget().render(30)), [" 界 | [◫ 272k] | R "]);
     assert.deepEqual(strip(widget().render(12)), [" 界 "]);
-    assert.deepEqual(strip(runtime.footer!.render(12)), [" [ ◫ 272k ] ", " R "]);
+    assert.deepEqual(strip(runtime.footer!.render(12)), [" [◫ 272k] ", " R "]);
     for (let width = 0; width <= 30; width++) {
       for (const line of [...widget().render(width), ...runtime.footer!.render(width)]) {
         assert.ok(visibleWidth(line) <= width);
@@ -479,7 +480,9 @@ test("the single-row context progress pill stays separate and wraps intact", asy
     writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: {
       ...settings,
       pills: true,
-      pillBackground: "#243048",
+      pillBackground: "ansi:8",
+      pillColors: { context_pct: "ansi:3" },
+      pillTextColors: { context_pct: "ansi:1" },
       pillGroups: [["custom:left", "context_pct", "custom:right"]],
     } }));
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
@@ -487,7 +490,8 @@ test("the single-row context progress pill stays separate and wraps intact", asy
     assert.equal(lines.length, 1);
     assert.equal(lines[0]!.split(PILL_LEFT_CAP).length - 1, 2, "neighbors keep separate ordinary pills");
     assert.equal(lines[0]!.split(PILL_RIGHT_CAP).length - 1, 2);
-    assert.ok(lines[0]!.includes("[ ◫ 272k ]"), "the progress pill keeps its own caps");
+    assert.ok(lines[0]!.includes("[◫ 272k]"), "the progress pill keeps its own caps");
+    assert.match(widget().render(40)[0]!, /\x1b\[38;5;1m\x1b\[48;5;3m\x1b\[1m◫/, "the fill inherits the configured background, foreground, and weight");
   } finally {
     await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
     restoreEnv();

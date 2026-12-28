@@ -28,7 +28,7 @@ import { getAgentPath, migrateStatusBarState } from "./paths.ts";
 import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentOptions, mergeSegmentsWithCustomItems, nextStatusBarSettingWithOptions, nextStatusBarSettingWithPreset, parseStatusBarConfig, resolvePillForeground } from "./status-bar-config.ts";
 import { getSeparator } from "./separators.ts";
 import { getIcons, setNerdFontsPreference } from "./icons.ts";
-import { buildPillUnits, DEFAULT_PILL_BACKGROUND, type PillSegment, wrapInPillGroup } from "./pills.ts";
+import { buildPillUnits, DEFAULT_PILL_BACKGROUND, TERMINAL_BACKGROUND, type PillSegment, wrapInPillGroup } from "./pills.ts";
 import { ProviderUsage } from "./provider-usage.ts";
 import { formatDuration, renderSegment } from "./segments.ts";
 import { resolveThinkingLevelSelection } from "./thinking-level.ts";
@@ -3126,6 +3126,12 @@ export default function statusBarExtension(pi: ExtensionAPI) {
       contextPercent,
       contextWindow,
       contextApproximate,
+      contextProgressTheme: {
+        fill: config.pillColors.context_pct,
+        track: config.pillBackground === TERMINAL_BACKGROUND ? undefined : config.pillBackground,
+        fillText: config.pillTextColors.context_pct || resolvePillForeground(config.pillForeground) || undefined,
+        bold: config.bold,
+      },
       customCompactionEnabled: customCompactionEnabled || extensionStatuses.has(CUSTOM_COMPACTION_STATUS_KEY),
       usingSubscription,
       alwaysShowTokens: config.alwaysShowTokens,
