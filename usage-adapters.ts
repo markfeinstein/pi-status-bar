@@ -194,14 +194,20 @@ export function formatMetrics(metrics: Metric[], now: number, details = false): 
     if (expired) return details ? `${label}: reset time passed; awaiting fresh data` : "";
     const value = remaining === undefined ? "?" : `${Number(remaining.toPrecision(10))}${unit ?? ""}`;
     const seconds = reset === undefined ? undefined : Math.ceil((reset - now) / 1000);
-    const time = seconds === undefined ? "" : seconds < 60 ? `${seconds}s` : seconds < 3600 ? `${Math.floor(seconds / 60)}m${seconds % 60}s` : `${Math.floor(seconds / 3600)}h${Math.floor(seconds / 60) % 60}m`;
+    const minutes = seconds === undefined ? 0 : Math.floor(seconds / 60) % 60;
+    const days = seconds === undefined || seconds < 86400 ? undefined : Math.floor(seconds / 86400);
+    const hours = seconds === undefined ? 0 : Math.floor(seconds / 3600);
+    const dayHours = days === undefined ? "" : `${days}d${hours % 24 ? ` ${hours % 24}h` : ""}`;
+    const time = seconds === undefined ? ""
+      : details && dayHours ? `${dayHours}${minutes ? ` ${minutes}m` : ""}`
+      : seconds < 60 ? `${seconds}s`
+      : seconds < 3600 ? `${minutes}m${seconds % 60}s`
+      : `${hours}h${minutes}m`;
     if (!details) {
       if (metric.detailsOnly) return "";
       if (metric.kind === "manual-resets") return remaining === undefined ? "" : `${remaining} ${remaining === 1 ? "reset" : "resets"}`;
       if (unit === "%") {
-        const countdown = seconds !== undefined && seconds >= 86400
-          ? `${Math.floor(seconds / 86400)}d ${Math.floor(seconds / 3600) % 24}h`
-          : time;
+        const countdown = dayHours || time;
         return `${remaining === undefined ? "? left" : `${value} left`}${countdown ? ` ↻ ${countdown}` : ""}`;
       }
       return `${label} ${value}${time ? ` ↻${time}` : ""}`;

@@ -71,6 +71,16 @@ test("Codex windows, buckets and authoritative earned credits, not list length o
   assert.deepEqual(codexMetrics(null), []);
 });
 
+test("quota details show days, hours, and minutes for multi-day resets", () => {
+  const hour = 3_600_000;
+  const window = (ms: number) => [{ label: "Plan codex 7d", remaining: 96, unit: "%", reset: now + ms }];
+  const weekly = window(163 * hour + 33 * 60_000);
+  assert.equal(formatMetrics(weekly, now, true), "Plan codex 7d: 96% left; reset in 6d 19h 33m");
+  assert.equal(formatMetrics(weekly, now), "96% left ↻ 6d 19h");
+  assert.equal(formatMetrics(window(24 * hour), now, true), "Plan codex 7d: 96% left; reset in 1d");
+  assert.equal(formatMetrics(window(24 * hour - 60_000), now, true), "Plan codex 7d: 96% left; reset in 23h59m");
+});
+
 test("Codex wire windows use absolute reset time first and report only known values", () => {
   const event = { type: "codex.rate_limits", rate_limits: {
     primary: { used_percent: 75, window_minutes: 300, reset_at: now / 1000 + 60, reset_after_seconds: 10 },
