@@ -90,7 +90,7 @@ export type StatusLinePreset =
 
 export interface ContextProgressOptions {
   /** Text inside the pill; its fill always represents context used. */
-  label?: "window" | "remaining";
+  label?: "window" | "remaining" | "used";
   /** Minimum width in terminal cells, including the end caps. */
   width?: number;
   /** Optional accent color for empty rounded caps or bracket text. */

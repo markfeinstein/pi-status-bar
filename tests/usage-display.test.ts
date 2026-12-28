@@ -121,6 +121,23 @@ test("remaining context label uses the same foreground for its icon and text acr
   assert.equal(stripAnsi(render(100)), "[◫ 0% left]");
 });
 
+test("percent-used context pill gives the icon and text the same foreground across the fill", () => {
+  const config = parseStatusBarConfig({ context: { format: "progress", progress: {
+    label: "used", fill: "ansi:1", track: "ansi:8", text: "terminal:foreground",
+  } } }, PRESET_NAMES);
+  assert.equal(config.segmentOptions.context?.progress?.label, "used");
+  const render = (contextPercent: number | null, contextApproximate = false) => renderSegment("context_pct", createSegmentContext(config.segmentOptions, {
+    contextWindow: 272_000, contextPercent, contextApproximate,
+  })).content;
+  const content = render(27.5);
+  assert.equal(stripAnsi(content), "[◫ 27% used]");
+  assert.match(content, /\x1b\[39m\x1b\[48;5;1m◫/);
+  assert.match(content, /\x1b\[39m\x1b\[48;5;8m27% used/);
+  assert.equal(stripAnsi(render(null)), "[◫ ? used]");
+  assert.equal(stripAnsi(render(27.5, true)), "[◫ ~27% used]");
+  assert.equal(stripAnsi(render(100)), "[◫ 100% used]");
+});
+
 test("context progress fills the leading cap before the label, without adding padding", () => {
   const style = { fill: "ansi:4", track: "ansi:0" };
   const empty = renderProgressPill("◫ 272k", 0, false, style);

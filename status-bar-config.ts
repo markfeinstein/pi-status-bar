@@ -426,7 +426,7 @@ function normalizeSegmentOptions(raw: Record<string, unknown>): StatusLineSegmen
       const track = normalizePillColor(progress.track, "");
       const text = normalizePillIconForeground(progress.text, "");
       options.context.progress = {
-        ...(label === "window" || label === "remaining" ? { label } : {}),
+        ...(label === "window" || label === "remaining" || label === "used" ? { label } : {}),
         ...(typeof width === "number" && Number.isInteger(width) && width >= 6 && width <= 40 ? { width } : {}),
         ...(border ? { border } : {}),
         ...(fill ? { fill } : {}),

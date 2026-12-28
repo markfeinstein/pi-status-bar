@@ -432,9 +432,17 @@ const contextPctSegment: StatusLineSegment = {
     if (format === "progress") {
       if (!Number.isFinite(contextWindow) || contextWindow <= 0) return { content: "", visible: false };
       const progress = ctx.options.context?.progress;
-      const remaining = contextPercent === null || !Number.isFinite(contextPercent)
-        ? "? left" : `${ctx.contextApproximate ? "~" : ""}${Math.ceil(Math.max(0, Math.min(100, 100 - contextPercent)))}% left`;
-      const label = withIcon(getIcons().context, progress?.label === "remaining" ? remaining : formatTokens(contextWindow));
+      const labelMode = progress?.label ?? "window";
+      let text: string;
+      if (labelMode === "window") {
+        text = formatTokens(contextWindow);
+      } else {
+        const known = contextPercent !== null && Number.isFinite(contextPercent);
+        const used = known ? Math.floor(Math.max(0, Math.min(100, contextPercent))) : null;
+        const value = used === null ? "?" : `${ctx.contextApproximate ? "~" : ""}${labelMode === "used" ? used : 100 - used}%`;
+        text = `${value} ${labelMode === "used" ? "used" : "left"}`;
+      }
+      const label = withIcon(getIcons().context, text);
       return {
         content: renderProgressPill(label, contextPercent, hasNerdFonts(), progress, ctx.contextProgressTheme),
         visible: true,
