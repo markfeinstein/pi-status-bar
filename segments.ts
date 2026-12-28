@@ -4,7 +4,7 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import type { BuiltinStatusLineSegmentId, RenderedSegment, RequestCacheUsage, SegmentContext, SemanticColor, StatusLineSegment, StatusLineSegmentId } from "./types.ts";
 import { normalizeCompactExtensionStatus, normalizeExtensionStatusValue } from "./status-bar-config.ts";
 import { fg, applyColor } from "./theme.ts";
-import { getIcons, SEP_DOT, getThinkingText } from "./icons.ts";
+import { getIcons, hasNerdFonts, SEP_DOT, getThinkingText } from "./icons.ts";
 import { formatUsdCost } from "./currency-rates.ts";
 import { getGitRemoteHost } from "./git-status.ts";
 import { renderProgressPill } from "./pills.ts";
@@ -432,8 +432,9 @@ const contextPctSegment: StatusLineSegment = {
     if (format === "progress") {
       if (!Number.isFinite(contextWindow) || contextWindow <= 0) return { content: "", visible: false };
       return {
-        ...renderProgressPill(formatTokens(contextWindow), contextPercent, ctx.options.context?.progress),
+        content: renderProgressPill(formatTokens(contextWindow), contextPercent, hasNerdFonts(), ctx.options.context?.progress),
         visible: true,
+        standalone: true,
       };
     }
 

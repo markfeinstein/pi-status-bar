@@ -103,7 +103,7 @@ You can also set it in the agent settings file (`~/.pi/agent/settings.json` by d
 
 | Preset | Description |
 |--------|-------------|
-| `default` | Left: path basename, Git branch, model, thinking, shell mode. Right: outlined context progress, queue, and provider usage when reported. Second row: extension statuses. |
+| `default` | Left: path basename, Git branch, model, thinking, shell mode. Right: context progress, queue, and provider usage when reported. Second row: extension statuses. |
 | `minimal` | Just path (basename), git, context |
 | `compact` | Model, git, cost, context |
 | `full` | Everything including hostname, time, abbreviated path |
@@ -225,7 +225,7 @@ The compact counters in the example layout mean:
 | `token_in` | Cumulative input/prompt tokens charged to the session. |
 | `token_out` | Cumulative output tokens generated in the session. |
 | `cache_read` | Prompt-cache usage. With `session-request`, it shows the whole-session hit rate and the latest request's hit rate (`last`). |
-| `context_pct` | Current branch context used versus the model's context window. Formats: `tokens`, `full`, `percent`, or the outlined `progress` pill. |
+| `context_pct` | Current branch context used versus the model's context window. Formats: `tokens`, `full`, `percent`, or the single-line `progress` pill. |
 | `cost` | Reported model cost in the selected currency; `reported-cost` shows `$0.00` for a subscription with no reported charge. |
 | `queue` | Pi Status Bar prompts waiting to send, plus prompts blocked behind compaction when applicable. |
 | `time_spent` | Elapsed time for the current agent turn, from prompt submission until Pi finishes. In the bundled configuration it appears as `#turn time` beside Pi's Working/Waiting indicator above the input and remains visible for 10 seconds after completion. |
@@ -314,9 +314,9 @@ Pi's working, compaction, summarization, and retry indicators appear in the edit
 }
 ```
 
-### Outlined context progress pill
+### Context progress pill
 
-The default preset uses `statusBar.context.format = "progress"`: the pill shows just the model's context window size (for example, `272k`). The background fills as the current context grows; the percentage is never printed. Unknown usage leaves the track unfilled. Set the format to `"tokens"` for the previous one-row `used/window` display, or set `"progress"` explicitly on another preset that includes `context_pct`.
+The default preset uses `statusBar.context.format = "progress"`: a single-line pill shows just the model's context window size (for example, `272k`). The background fills as the current context grows; the percentage is never printed. Unknown usage leaves the track unfilled. Set the format to `"tokens"` for `used/window` without a fill, or set `"progress"` explicitly on another preset that includes `context_pct`.
 
 ```json
 {
@@ -324,8 +324,7 @@ The default preset uses `statusBar.context.format = "progress"`: the pill shows 
     "context": {
       "format": "progress",
       "progress": {
-        "width": 14,
-        "border": "terminal:bright-blue",
+        "width": 10,
         "fill": "#2e71cf",
         "track": "#263249",
         "text": "terminal:bright-white"
@@ -335,7 +334,7 @@ The default preset uses `statusBar.context.format = "progress"`: the pill shows 
 }
 ```
 
-The `progress` settings shown are optional defaults. Width is measured inside the border in terminal cells (6–40). The pill uses three rows with neighboring segments aligned to its middle row, and uses Unicode box-drawing characters rather than Nerd Font glyphs. It stays separate from other pills, and normal drop/wrap rules apply at narrow widths.
+The `progress` settings shown are optional defaults. Width is measured between the end caps in terminal cells (6–40). With Nerd Fonts disabled the pill uses square brackets instead of rounded caps. `progress.border` optionally sets an accent color for the end caps. The progress pill stays separate from other pills, and normal drop/wrap rules apply at narrow widths.
 
 ### Demo settings
 

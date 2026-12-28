@@ -1152,8 +1152,8 @@ function buildRenderedStatusUnits(parts: readonly StatusPart[]): RenderedStatusU
     plain = [];
   };
   for (const part of parts) {
-    if (part.outline) {
-      // An outlined unit owns its box and must not be merged into an ordinary pill.
+    if (part.standalone) {
+      // A self-styled unit must not be wrapped in another pill.
       flushPills();
       units.push(part);
     } else {
@@ -1178,27 +1178,13 @@ function fitRenderedStatusUnit(unit: RenderedStatusUnit, maxWidth: number): Rend
   return null;
 }
 
-/** Keep ordinary units on the middle line of any outlined units. */
-function renderStatusRow(units: readonly RenderedStatusUnit[], separator: string, separatorWidth: number): string[] {
-  if (units.length === 0) return [];
+function renderStatusRow(units: readonly RenderedStatusUnit[], separator: string): string {
+  if (units.length === 0) return "";
   const padding = " ".repeat(config.padding);
-  const middle = padding + units.map((unit) => unit.content).join(separator) + ansi.reset + padding;
-  let top = "";
-  let bottom = "";
-  let gap = config.padding;
-  for (const unit of units) {
-    if (unit.outline) {
-      top += " ".repeat(gap) + unit.outline.top;
-      bottom += " ".repeat(gap) + unit.outline.bottom;
-      gap = separatorWidth;
-    } else {
-      gap += unit.width + separatorWidth;
-    }
-  }
-  return top ? [top, middle, bottom] : [middle];
+  return padding + units.map((unit) => unit.content).join(separator) + ansi.reset + padding;
 }
 
-type ResponsiveLayout = { topLines: string[]; secondaryLines: string[] };
+type ResponsiveLayout = { topContent: string; secondaryLines: string[] };
 
 /**
  * Responsive segment layout - fits segments into the top bar and overflows to
@@ -1222,7 +1208,7 @@ function computeResponsiveLayout(
   }
 
   const renderedUnits = buildRenderedStatusUnits(renderedParts);
-  if (renderedUnits.length === 0) return { topLines: [], secondaryLines: [] };
+  if (renderedUnits.length === 0) return { topContent: "", secondaryLines: [] };
 
   // Reserve the configured outer padding on both edges of every row.
   const baseOverhead = 2 * config.padding;
@@ -1267,8 +1253,8 @@ function computeResponsiveLayout(
   }
 
   return {
-    topLines: renderStatusRow(topUnits, separator, separatorWidth),
-    secondaryLines: secondaryRows.flatMap((row) => renderStatusRow(row, separator, separatorWidth)),
+    topContent: renderStatusRow(topUnits, separator),
+    secondaryLines: secondaryRows.filter(row => row.length > 0).map(row => renderStatusRow(row, separator)),
   };
 }
 
@@ -3191,7 +3177,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
       if (!isStaleExtensionContextError(error)) throw error;
       currentCtx = null;
       lastLayoutWidth = width;
-      lastLayoutResult = { topLines: [], secondaryLines: [] };
+      lastLayoutResult = { topContent: "", secondaryLines: [] };
       lastLayoutTimestamp = now;
       layoutDirty = false;
       forceNextLayoutRecompute = false;
@@ -3228,7 +3214,8 @@ export default function statusBarExtension(pi: ExtensionAPI) {
   function renderStatusBarPrimaryLines(width: number, theme: Theme): string[] {
     if (!currentCtx) return [];
 
-    return [...getResponsiveLayout(width, theme).topLines];
+    const { topContent } = getResponsiveLayout(width, theme);
+    return topContent ? [topContent] : [];
   }
 
   function renderStatusBarSecondaryLines(width: number, theme: Theme): string[] {

@@ -390,7 +390,7 @@ async function renderSecondaryOverflowFooter(secondaryOverflow: string | undefin
   }
 }
 
-test("the default bar shows the outlined context and only shows reported provider usage", async () => {
+test("the default bar shows one-line context progress and only reported provider usage", async () => {
   const root = mkdtempSync(join(tmpdir(), "status-bar-default-usage-"));
   writeAgentSettings(root);
   const { extension, restoreEnv } = await loadStatusBar(root);
@@ -413,13 +413,14 @@ test("the default bar shows the outlined context and only shows reported provide
     await fake.handlers.get("session_start")?.({ reason: "resume" }, ctx);
     const render = () => runtime.widgets.get("status-bar-top")!.render(180);
     const lines = render();
-    assert.ok(lines[0]?.includes("╭") && lines[1]?.includes("272k") && lines[2]?.includes("╰"));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0]!, /272k/);
     assert.doesNotMatch(lines.join("\n"), /27%|API req/);
 
     fake.handlers.get("before_provider_request")?.({}, ctx);
     fake.handlers.get("after_provider_response")?.({ headers: { "x-ratelimit-remaining-requests": "42" } }, ctx);
     await new Promise<void>((resolve) => setImmediate(resolve));
-    assert.match(render()[1]!, /API req 42/);
+    assert.match(render()[0]!, /API req 42/);
 
     writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: {
       welcome: false, disabledSegments: ["provider_usage"],
@@ -436,10 +437,10 @@ test("the default bar shows the outlined context and only shows reported provide
   }
 });
 
-test("the outlined context window aligns with neighboring cells and can wrap intact", async () => {
+test("the single-row context progress pill stays separate and wraps intact", async () => {
   const root = mkdtempSync(join(tmpdir(), "status-bar-context-progress-"));
   const settings = {
-    welcome: false, pills: false, separator: "pipe", secondaryOverflow: "wrap",
+    welcome: false, pills: false, nerdFonts: false, separator: "pipe", secondaryOverflow: "wrap",
     context: { format: "progress", progress: { width: 8 } },
     layout: { left: ["custom:left"], right: ["context_pct", "custom:right"], secondary: [] },
     customItems: [{ id: "left" }, { id: "right" }],
@@ -460,13 +461,9 @@ test("the outlined context window aligns with neighboring cells and can wrap int
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
     const widget = () => runtime.widgets.get("status-bar-top")!;
-    assert.deepEqual(strip(widget().render(30)), [
-      "      ╭────────╮",
-      " 界 | │  272k  │ | R ",
-      "      ╰────────╯",
-    ]);
+    assert.deepEqual(strip(widget().render(30)), [" 界 | [  272k  ] | R "]);
     assert.deepEqual(strip(widget().render(12)), [" 界 "]);
-    assert.deepEqual(strip(runtime.footer!.render(12)), [" ╭────────╮", " │  272k  │ ", " ╰────────╯", " R "]);
+    assert.deepEqual(strip(runtime.footer!.render(12)), [" [  272k  ] ", " R "]);
     for (let width = 0; width <= 30; width++) {
       for (const line of [...widget().render(width), ...runtime.footer!.render(width)]) {
         assert.ok(visibleWidth(line) <= width);
@@ -480,13 +477,11 @@ test("the outlined context window aligns with neighboring cells and can wrap int
       pillGroups: [["custom:left", "context_pct", "custom:right"]],
     } }));
     await fake.handlers.get("session_start")?.({ reason: "resume" }, runtime.ctx);
-    const [top, middle, bottom] = strip(widget().render(40));
-    assert.ok(top && middle && bottom);
-    assert.equal(middle.split(PILL_LEFT_CAP).length - 1, 2, "neighbors keep separate ordinary pills");
-    assert.equal(middle.split(PILL_RIGHT_CAP).length - 1, 2);
-    const offset = visibleWidth(middle.slice(0, middle.indexOf("│")));
-    assert.equal(top.indexOf("╭"), offset);
-    assert.equal(bottom.indexOf("╰"), offset);
+    const lines = strip(widget().render(40));
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0]!.split(PILL_LEFT_CAP).length - 1, 2, "neighbors keep separate ordinary pills");
+    assert.equal(lines[0]!.split(PILL_RIGHT_CAP).length - 1, 2);
+    assert.ok(lines[0]!.includes("[  272k  ]"), "the progress pill keeps its own caps");
   } finally {
     await fake.handlers.get("session_shutdown")?.({}, runtime.ctx);
     restoreEnv();

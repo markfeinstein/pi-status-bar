@@ -67,26 +67,26 @@ function fgAnsi(color: string): string {
     : ansi.getFgAnsi256(paletteIndex);
 }
 
-/** Render a size-only ASCII label inside a rounded, three-row progress outline. */
-export function renderProgressPill(label: string, percent: number | null, options: ContextProgressOptions = {}) {
-  const width = Math.max(options.width ?? 14, label.length + 2);
+/** Render a single-row progress track around a size-only ASCII label. */
+export function renderProgressPill(label: string, percent: number | null, nerdFonts: boolean, options: ContextProgressOptions = {}): string {
+  const width = Math.max(options.width ?? 10, label.length + 2);
   const fraction = percent !== null && Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : 0;
   const filled = Math.floor(width * fraction);
-  const fill = bgAnsi(options.fill ?? "#2e71cf");
-  const track = bgAnsi(options.track ?? "#263249");
-  const border = fgAnsi(options.border ?? "terminal:bright-blue");
-  const ink = fgAnsi(options.text ?? "terminal:bright-white");
+  const fillColor = options.fill ?? "#2e71cf";
+  const trackColor = options.track ?? "#263249";
+  const textColor = options.text ?? "terminal:bright-white";
   const leftPadding = Math.floor((width - label.length) / 2);
   const body = " ".repeat(leftPadding) + label + " ".repeat(width - label.length - leftPadding);
   const reset = ansi.reset;
-  const stroke = "─".repeat(width);
-  return {
-    content: `${border}│${ink}${filled ? fill + body.slice(0, filled) : ""}${filled < width ? track + body.slice(filled) : ""}${reset}${border}│${reset}`,
-    outline: {
-      top: `${border}╭${stroke}╮${reset}`,
-      bottom: `${border}╰${stroke}╯${reset}`,
-    },
+  const cap = (glyph: string, bodyColor: string) => {
+    const color = options.border ?? (nerdFonts ? bodyColor : textColor);
+    return color === TERMINAL_BACKGROUND ? " " : `${fgAnsi(color)}${glyph}${reset}`;
   };
+  const filledBody = filled ? bgAnsi(fillColor) + body.slice(0, filled) : "";
+  const unfilledBody = filled < width ? bgAnsi(trackColor) + body.slice(filled) : "";
+  return cap(nerdFonts ? PILL_LEFT_CAP : "[", filled ? fillColor : trackColor)
+    + fgAnsi(textColor) + filledBody + unfilledBody + reset
+    + cap(nerdFonts ? PILL_RIGHT_CAP : "]", filled === width ? fillColor : trackColor);
 }
 
 function stripSgr(text: string): string {

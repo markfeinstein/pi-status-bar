@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { renderSegment } from "../segments.ts";
 import { mergeSegmentOptions, parseStatusBarConfig } from "../status-bar-config.ts";
 import { SEP_DOT } from "../icons.ts";
+import { PILL_LEFT_CAP, PILL_RIGHT_CAP, renderProgressPill } from "../pills.ts";
 import type { SegmentContext, StatusLineSegmentOptions } from "../types.ts";
 
 const PRESET_NAMES = ["default", "compact"];
@@ -83,16 +84,15 @@ test("context_pct tokens format omits the percentage", () => {
   assert.equal(stripAnsi(rendered.content), "◫ 12k/200k");
 });
 
-test("context progress shows only the window size and draws a separately colored fill and border", () => {
+test("context progress shows only the window size with fill and colored end caps on one line", () => {
   const options = { context: { format: "progress", progress: { width: 8, fill: "ansi:4", track: "ansi:0", border: "ansi:12", text: "ansi:15" } } } as const;
   const render = (contextPercent: number | null) => renderSegment("context_pct", createSegmentContext(options, {
     contextTokens: contextPercent === null ? null : 73_440, contextWindow: 272_000, contextPercent,
   }));
   const partial = render(27);
-  assert.equal(stripAnsi(partial.content), "│  272k  │");
-  assert.equal(partial.content, "\x1b[38;5;12m│\x1b[38;5;15m\x1b[48;5;4m  \x1b[48;5;0m272k  \x1b[0m\x1b[38;5;12m│\x1b[0m");
-  assert.equal(partial.outline?.top, "\x1b[38;5;12m╭────────╮\x1b[0m");
-  assert.equal(stripAnsi(partial.outline!.bottom), "╰────────╯");
+  assert.equal(stripAnsi(partial.content), "[  272k  ]");
+  assert.equal(partial.content, "\x1b[38;5;12m[\x1b[0m\x1b[38;5;15m\x1b[48;5;4m  \x1b[48;5;0m272k  \x1b[0m\x1b[38;5;12m]\x1b[0m");
+  assert.equal(partial.standalone, true);
   for (const percent of [null, NaN, 0, -10]) {
     assert.doesNotMatch(render(percent).content, /48;5;4m/);
   }
@@ -101,6 +101,19 @@ test("context progress shows only the window size and draws a separately colored
   assert.equal(renderSegment("context_pct", createSegmentContext(options, {
     contextWindow: 272_000, customCompactionEnabled: true,
   })).visible, false);
+});
+
+test("Nerd Font caps match the fill and track unless an accent is configured", () => {
+  const style = { fill: "ansi:4", track: "ansi:0" };
+  assert.equal(stripAnsi(renderProgressPill("272k", 27, true, style)), `${PILL_LEFT_CAP}   272k   ${PILL_RIGHT_CAP}`);
+  for (const [percent, left, right] of [[0, 0, 0], [27, 4, 0], [100, 4, 4]] as const) {
+    const content = renderProgressPill("272k", percent, true, style);
+    assert.ok(content.startsWith(`\x1b[38;5;${left}m${PILL_LEFT_CAP}`));
+    assert.ok(content.endsWith(`\x1b[38;5;${right}m${PILL_RIGHT_CAP}\x1b[0m`));
+  }
+  const accented = renderProgressPill("272k", 27, true, { ...style, border: "ansi:12" });
+  assert.ok(accented.startsWith(`\x1b[38;5;12m${PILL_LEFT_CAP}`));
+  assert.ok(accented.endsWith(`\x1b[38;5;12m${PILL_RIGHT_CAP}\x1b[0m`));
 });
 
 test("context_pct percent format renders a bare rounded percentage", () => {

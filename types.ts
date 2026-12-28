@@ -89,8 +89,9 @@ export type StatusLinePreset =
   | "ascii";
 
 export interface ContextProgressOptions {
-  /** Width in terminal cells inside the border. */
+  /** Width in terminal cells between the end caps. */
   width?: number;
+  /** Optional accent color for the end caps. */
   border?: string;
   fill?: string;
   track?: string;
@@ -259,8 +260,8 @@ export interface RenderedSegment {
   visible: boolean;
   /** Optional pill color lookup key for state-aware segment backgrounds. */
   pillColorKey?: string;
-  /** Rows that decorate this segment's middle line. All three have equal visible width. */
-  outline?: { top: string; bottom: string };
+  /** Already styled; do not wrap or group this segment in another pill. */
+  standalone?: boolean;
 }
 
 // Segment definition
