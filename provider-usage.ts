@@ -4,6 +4,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getAgentPath } from "./paths.ts";
 import { chatgptAccount, readCodex } from "./codex-usage.ts";
 import { CompanionRateLimited, directClientId, readChatGPTCompanion, readCodexPlan } from "./chatgpt-companion.ts";
+import { QuotaPace, type QuotaDisplay } from "./quota-pace.ts";
 import { adapters, codexStreamMetrics, formatMetrics, headerMetrics, streamMetrics, type Metric } from "./usage-adapters.ts";
 
 type Context = Pick<ExtensionContext, "model" | "modelRegistry">;
@@ -114,6 +115,7 @@ async function identify(ctx: Context, model: Model) {
 class Entry {
   scope: string;
   snapshots = new Map<string, Snapshot>();
+  quotaPace = new QuotaPace();
   abort = new AbortController();
   pending?: Promise<void>;
   retryAt = 0;
@@ -222,7 +224,11 @@ export class ProviderUsage {
     try {
       const metrics = await lookup(AbortSignal.any([entry.abort.signal, AbortSignal.timeout(10_000)]));
       if (this.entry !== entry || await this.resolve(ctx, false) !== entry) return;
-      if (metrics.length || slot === "account") entry.snapshots.set(slot, { metrics, source, at: Date.now() });
+      if (metrics.length || slot === "account") {
+        const at = Date.now();
+        entry.snapshots.set(slot, { metrics, source, at });
+        entry.quotaPace.observe(source, metrics, at);
+      }
       entry.reason = metrics.length ? "" : `${source}: no supported limits reported for this account.`;
       entry.failures = 0;
       entry.retryAt = Date.now() + 60_000;
@@ -273,26 +279,49 @@ export class ProviderUsage {
       if (!entry || this.entry !== entry || await this.resolve(ctx, false) !== entry) return;
       if (this.request !== request || this.entry !== entry || sequence !== this.observation.get(source)) return;
       entry.snapshots.set(source, { metrics, at, source });
+      entry.quotaPace.observe(source, metrics, at);
       this.publish();
     });
   }
 
   private publish() {
-    const next = this.ctx ? this.segment(this.ctx) : "";
+    const next = this.ctx ? JSON.stringify(this.display(this.ctx)) : "";
     if (next === this.last) return;
     this.last = next;
     this.changed();
   }
 
-  segment(ctx: Context, now = Date.now()) {
-    if (!this.entry || !this.matches(ctx)) return "";
+  private visibleSnapshots(ctx: Context, now: number): Snapshot[] {
+    if (!this.entry || !this.matches(ctx)) return [];
     // Prefer configured account readers, then fresh Codex stream quota over
     // fallback polling. A credits-only stream should not mask a plan window.
     const sources = hasFreshPlan(this.entry.snapshots.get("Stream"), now)
       ? ["account", "Stream", "fallback", "HTTP"] : ["account", "fallback", "Stream", "HTTP"];
-    for (const source of sources) {
-      const snapshot = this.entry.snapshots.get(source);
-      if (!snapshot || now - snapshot.at >= TTL) continue;
+    return sources.flatMap(source => {
+      const snapshot = this.entry?.snapshots.get(source);
+      return snapshot && now - snapshot.at < TTL ? [snapshot] : [];
+    });
+  }
+
+  display(ctx: Context, now = Date.now()): { quota?: QuotaDisplay; fallback?: string } {
+    const snapshots = this.visibleSnapshots(ctx, now);
+    // Compare windows within the preferred source, not competing estimates
+    // supplied by different transports for the same account allowance.
+    const plan = snapshots.find(s => s.metrics.some(m => m.kind === "plan" && m.remaining !== undefined
+      && (m.reset === undefined || m.reset > now)));
+    const credits = snapshots.flatMap(s => s.metrics).find(m => m.kind === "manual-resets" && m.remaining !== undefined);
+    if (plan) {
+      const metrics = plan.metrics.filter(m => m.kind !== "manual-resets");
+      if (credits) metrics.push(credits);
+      const quota = this.entry?.quotaPace.display([{ ...plan, metrics }], now);
+      if (quota) return { quota };
+    }
+    const fallback = this.segment(ctx, now);
+    return fallback ? { fallback } : {};
+  }
+
+  segment(ctx: Context, now = Date.now()) {
+    for (const snapshot of this.visibleSnapshots(ctx, now)) {
       const metric = snapshot.metrics.find(m => !m.detailsOnly && m.kind !== "manual-resets" && (m.reset === undefined || m.reset > now));
       const resets = snapshot.metrics.find(m => m.kind === "manual-resets");
       if (metric || resets) return formatMetrics([...(metric ? [metric] : []), ...(resets ? [resets] : [])], now);

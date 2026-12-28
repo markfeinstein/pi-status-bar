@@ -8,7 +8,9 @@ To turn off the segment and its automatic account reads, add `"provider_usage"` 
 { "statusBar": { "layout": { "secondary": ["provider_usage"] } } }
 ```
 
-Append to an existing array instead if you want to keep its contents. Normal wrapping, clipping, pills and `disabledSegments` apply. The command also works when a segment doesn't fit.
+Append to an existing array instead if you want to keep its contents. Subscription quota is pinned to the right edge of the main bar regardless of which group enables it. Other readouts follow the normal wrapping, clipping, and pill rules. `disabledSegments` applies to both. The command also works when a segment doesn't fit.
+
+The quota chip shows **percent used**, with the automatic reset countdown after it when it warns. It compares recent percentage-point burn with the remaining percentage points divided by the time to reset: amber above that budget and red at 1.5× or when exhausted. It needs at least three spaced samples spanning two minutes in the same reset window and uses up to 15 minutes of in-memory history. Until then it warns at 80% used. An exhausted window wins; otherwise the window projected to run out farthest ahead of its reset wins. A positive manual-reset credit count appears when reported and when space allows; the footer never redeems a credit.
 
 `API req 24 ↻18s` means 24 more requests before a reported reset in 18 seconds. `tok`, `in tok`, `out tok` and `project tok` are rate-limit units, **not** session counts. `Plan codex 5h 20%` is remaining subscription capacity in a five-hour window, not 20% of the model's context. `Manual resets` is the reported count, including an explicit zero. Balance and spend labels show remaining currency/credits, not time or tokens. `?` means the provider supplied a reset but no remaining value. No timestamp means no countdown. After a reset passes, the window disappears until another report; the detail view explains the expiry. No usable report means no segment.
 
@@ -60,7 +62,7 @@ The direct OAuth token authorizes inference and model catalog reads, not the quo
 
 Like [other Pi extensions](https://github.com/narumiruna/pi-extensions/blob/main/packages/pi-usage/docs/providers/openai.md#companion-setup-and-settings), the companion uses two **undocumented, read-only** ChatGPT endpoints: `GET https://chatgpt.com/backend-api/wham/usage/chatpass/apps` and `GET https://chatgpt.com/backend-api/wham/usage`. They may stop working without notice. Only the Codex access token and its account routing ID go to `chatgpt.com`; neither the direct token nor a refresh token is sent. URLs are fixed and redirects are rejected. The direct token's client ID must match exactly one app registration before the plan read. This is a registration check, not independent proof the logins belong to the same account or workspace.
 
-The status bar shows one **shared plan** window as a remaining percentage. `/status-bar usage` shows both reported plan windows and any matched **app reset times** separately. It does not interpret app caps or app percentages as remaining quota. Compare against [ChatGPT usage settings](https://chatgpt.com/settings/usage) if the numbers disagree. Unset the environment variable and restart Pi to disable companion reads.
+The status bar shows one **shared plan** window as percent used. `/status-bar usage` shows both reported plan windows and any matched **app reset times** separately. It does not interpret app caps or app percentages as remaining quota. Compare against [ChatGPT usage settings](https://chatgpt.com/settings/usage) if the numbers disagree. Unset the environment variable and restart Pi to disable companion reads.
 
 ### Codex setup
 

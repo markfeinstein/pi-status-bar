@@ -189,7 +189,7 @@ Built-in names are listed under Segments below. Custom items use `custom:<id>`. 
 
 ### Provider usage
 
-The default preset shows one current provider-reported limit or balance, with a reset countdown when supplied. The segment stays hidden without a provider report; session tokens and context size are never used to estimate quota. Use `/status-bar usage` to see all reported windows, balances, and reset credits. Other presets can add `provider_usage` to `statusBar.layout`; to hide it and turn off automatic account reads, add it to `statusBar.disabledSegments`. Some providers support background account reads; Codex requires a separate trusted-executable opt-in. See [sources, setup, privacy and coverage](PROVIDER-USAGE.md).
+The default preset shows a right-aligned subscription quota chip when supported, or a provider-reported limit or balance otherwise. The chip shows percent used, adds a reset countdown when burn pace is too fast, and shows available manual-reset credits without redeeming them. Use `/status-bar usage` to see all reported windows, balances, and reset credits. Other presets can add `provider_usage` to `statusBar.layout`; to hide it and turn off automatic account reads, add it to `statusBar.disabledSegments`. See [sources, setup, privacy and coverage](PROVIDER-USAGE.md).
 
 ### Custom layout
 

@@ -221,6 +221,7 @@ export interface SegmentContext {
   // Computed
   usageStats: UsageStats;
   providerUsage?: string;
+  providerQuota?: import("./quota-pace.ts").QuotaDisplay;
   // Latest request on the active branch since the last compaction or model switch; undefined until one completes.
   lastRequestCache?: RequestCacheUsage;
   contextTokens: number | null;

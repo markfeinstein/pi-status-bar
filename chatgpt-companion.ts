@@ -49,11 +49,12 @@ function window(value: unknown) {
   };
 }
 
-function planWindow(value: unknown, label = "Plan"): Metric | undefined {
+function planWindow(value: unknown, slot: string, label = "Plan"): Metric | undefined {
   const timing = window(value);
   const { used_percent: used, remaining_percent: remaining } = object(value);
   if (!timing || !percent(used) || (remaining != null && (!percent(remaining) || Math.abs(used + remaining - 100) > 1))) return;
-  return { label: `${label} ${timing.period}`, remaining: remaining ?? 100 - used, unit: "%", reset: timing.reset };
+  return { label: `${label} ${timing.period}`, remaining: remaining ?? 100 - used, unit: "%", reset: timing.reset,
+    kind: "plan", windowKey: `${slot}:${timing.period}` };
 }
 
 function appWindows(payload: unknown, clientId: string): Metric[] {
@@ -90,7 +91,7 @@ async function readUsage(token: string, signal: AbortSignal, apps = false): Prom
 
 function planWindows(payload: unknown, label?: string): Metric[] {
   const limits = object(object(payload).rate_limit);
-  return [planWindow(limits.primary_window, label), planWindow(limits.secondary_window, label)]
+  return [planWindow(limits.primary_window, "primary", label), planWindow(limits.secondary_window, "secondary", label)]
     .filter((m): m is Metric => !!m);
 }
 

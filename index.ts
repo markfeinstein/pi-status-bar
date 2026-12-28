@@ -31,6 +31,7 @@ import { getIcons, setNerdFontsPreference } from "./icons.ts";
 import { buildPillUnits, DEFAULT_PILL_BACKGROUND, TERMINAL_BACKGROUND, type PillSegment, wrapInPillGroup } from "./pills.ts";
 import { ProviderUsage } from "./provider-usage.ts";
 import { formatDuration, renderSegment } from "./segments.ts";
+import { alignQuotaFooter, fitQuotaFooter } from "./quota-footer.ts";
 import { resolveThinkingLevelSelection } from "./thinking-level.ts";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch, subscribeGitUpdates } from "./git-status.ts";
 import { SessionUsageCache } from "./token-stats.ts";
@@ -1201,6 +1202,9 @@ function computeResponsiveLayout(
   const separator = config.pills ? " " : ` ${getFgAnsiCode("sep")}${getSeparator(separatorStyle).left}${ansi.reset} `;
   const separatorWidth = visibleWidth(separator);
 
+  // Reserve the right edge for quota before the other segments can overflow.
+  const quota = ctx.providerQuota ? fitQuotaFooter(ctx.providerQuota, availableWidth - 2 * config.padding) : "";
+  const topWidth = quota ? availableWidth - visibleWidth(quota) - config.padding - 1 : availableWidth;
   const renderedParts: StatusPart[] = [];
   for (const id of allSegmentIds) {
     const { visible, ...part } = renderSegment(id, ctx);
@@ -1208,7 +1212,9 @@ function computeResponsiveLayout(
   }
 
   const renderedUnits = buildRenderedStatusUnits(renderedParts);
-  if (renderedUnits.length === 0) return { topContent: "", secondaryLines: [] };
+  if (renderedUnits.length === 0) {
+    return { topContent: alignQuotaFooter("", quota, availableWidth, config.padding), secondaryLines: [] };
+  }
 
   // Reserve the configured outer padding on both edges of every row.
   const baseOverhead = 2 * config.padding;
@@ -1219,7 +1225,7 @@ function computeResponsiveLayout(
 
   for (const unit of renderedUnits) {
     const separator = topUnits.length > 0 ? separatorWidth : 0;
-    const fitted = !overflow ? fitRenderedStatusUnit(unit, availableWidth - currentWidth - separator) : null;
+    const fitted = !overflow ? fitRenderedStatusUnit(unit, topWidth - currentWidth - separator) : null;
     if (fitted !== null) {
       topUnits.push(fitted);
       currentWidth += separator + fitted.width;
@@ -1253,7 +1259,7 @@ function computeResponsiveLayout(
   }
 
   return {
-    topContent: renderStatusRow(topUnits, separator),
+    topContent: alignQuotaFooter(renderStatusRow(topUnits, separator), quota, availableWidth, config.padding),
     secondaryLines: secondaryRows.filter(row => row.length > 0).map(row => renderStatusRow(row, separator)),
   };
 }
@@ -3113,13 +3119,15 @@ export default function statusBarExtension(pi: ExtensionAPI) {
       leadingStatus: null,
     };
 
+    const provider = allSegmentIds.includes("provider_usage") ? usage.display(ctx) : {};
     return {
       model: ctx.model,
       thinkingLevel,
       sessionId: ctx.sessionManager?.getSessionId?.(),
       sessionName: ctx.sessionManager?.getSessionName?.(),
       cwd: ctx.cwd,
-      providerUsage: allSegmentIds.includes("provider_usage") ? usage.segment(ctx) : undefined,
+      providerUsage: provider.fallback,
+      providerQuota: provider.quota,
       usageStats: { input, output, cacheRead, cacheWrite, cost, subagentCost },
       lastRequestCache,
       contextTokens,
