@@ -20,6 +20,14 @@ export function fitQuotaFooter(quota: QuotaDisplay, width: number): string {
     .find(candidate => visibleWidth(candidate) <= width) ?? "";
 }
 
+/** Keep the self-styled context pill (including its icon) ahead of quota decorations. */
+export function fitQuotaRail(quota: QuotaDisplay, width: number, context: string, separator: string): { content: string; includesContext: boolean } {
+  const contextWidth = visibleWidth(context);
+  if (!context || contextWidth > width) return { content: fitQuotaFooter(quota, width), includesContext: false };
+  const chip = fitQuotaFooter(quota, width - contextWidth - visibleWidth(separator));
+  return { content: chip ? `${context}${separator}${chip}` : context, includesContext: true };
+}
+
 /** Caller reserves enough columns for the quota before fitting the other segments. */
 export function alignQuotaFooter(left: string, quota: string, width: number, padding: number): string {
   if (!quota) return left;

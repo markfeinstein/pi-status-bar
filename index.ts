@@ -31,7 +31,7 @@ import { getIcons, setNerdFontsPreference } from "./icons.ts";
 import { buildPillUnits, DEFAULT_PILL_BACKGROUND, TERMINAL_BACKGROUND, type PillSegment, wrapInPillGroup } from "./pills.ts";
 import { ProviderUsage } from "./provider-usage.ts";
 import { formatDuration, renderSegment } from "./segments.ts";
-import { alignQuotaFooter, fitQuotaFooter } from "./quota-footer.ts";
+import { alignQuotaFooter, fitQuotaRail } from "./quota-footer.ts";
 import { resolveThinkingLevelSelection } from "./thinking-level.ts";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch, subscribeGitUpdates } from "./git-status.ts";
 import { SessionUsageCache } from "./token-stats.ts";
@@ -1202,18 +1202,22 @@ function computeResponsiveLayout(
   const separator = config.pills ? " " : ` ${getFgAnsiCode("sep")}${getSeparator(separatorStyle).left}${ansi.reset} `;
   const separatorWidth = visibleWidth(separator);
 
-  // Reserve the right edge for quota before the other segments can overflow.
-  const quota = ctx.providerQuota ? fitQuotaFooter(ctx.providerQuota, availableWidth - 2 * config.padding) : "";
-  const topWidth = quota ? availableWidth - visibleWidth(quota) - config.padding - 1 : availableWidth;
   const renderedParts: StatusPart[] = [];
   for (const id of allSegmentIds) {
     const { visible, ...part } = renderSegment(id, ctx);
     if (visible && part.content) renderedParts.push({ id, ...part, width: visibleWidth(part.content) });
   }
 
-  const renderedUnits = buildRenderedStatusUnits(renderedParts);
+  // Anchor the context progress pill alongside quota instead of letting the
+  // ordinary overflow order displace its memory icon when space runs short.
+  const context = renderedParts.find(part => part.id === "context_pct" && part.standalone);
+  const rail = ctx.providerQuota
+    ? fitQuotaRail(ctx.providerQuota, availableWidth - 2 * config.padding, context?.content ?? "", separator)
+    : { content: "", includesContext: false };
+  const topWidth = rail.content ? availableWidth - visibleWidth(rail.content) - config.padding - 1 : availableWidth;
+  const renderedUnits = buildRenderedStatusUnits(renderedParts.filter(part => !rail.includesContext || part !== context));
   if (renderedUnits.length === 0) {
-    return { topContent: alignQuotaFooter("", quota, availableWidth, config.padding), secondaryLines: [] };
+    return { topContent: alignQuotaFooter("", rail.content, availableWidth, config.padding), secondaryLines: [] };
   }
 
   // Reserve the configured outer padding on both edges of every row.
@@ -1259,7 +1263,7 @@ function computeResponsiveLayout(
   }
 
   return {
-    topContent: alignQuotaFooter(renderStatusRow(topUnits, separator), quota, availableWidth, config.padding),
+    topContent: alignQuotaFooter(renderStatusRow(topUnits, separator), rail.content, availableWidth, config.padding),
     secondaryLines: secondaryRows.filter(row => row.length > 0).map(row => renderStatusRow(row, separator)),
   };
 }

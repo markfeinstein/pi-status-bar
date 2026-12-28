@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { QuotaPace } from "../quota-pace.ts";
-import { alignQuotaFooter, fitQuotaFooter } from "../quota-footer.ts";
+import { alignQuotaFooter, fitQuotaFooter, fitQuotaRail } from "../quota-footer.ts";
+import { ASCII_ICONS, NERD_ICONS } from "../icons.ts";
+import { renderProgressPill } from "../pills.ts";
 import { codexMetrics, type Metric } from "../usage-adapters.ts";
 
 const HOUR = 3_600_000;
@@ -88,4 +90,23 @@ test("right-aligned chip precedes the countdown, collapsing safely on narrow ter
   assert.equal(plain(fitQuotaFooter(quota, 5)), " 82% ");
   assert.equal(fitQuotaFooter(quota, 4), "");
   assert.equal(alignQuotaFooter("", "", 0, 0), "");
+});
+
+test("context memory icon stays beside quota, with quota compacted or dropped first", () => {
+  const quota = { used: 82, tone: "warning", countdown: "1d8h", manualResets: 2 } as const;
+  for (const [icon, nerd] of [[ASCII_ICONS.context, false], [NERD_ICONS.context, true]] as const) {
+    const context = renderProgressPill(`${icon} 272k`, 25, nerd);
+    const width = visibleWidth(context);
+    const wide = fitQuotaRail(quota, 64, context, " ");
+    assert.equal(wide.includesContext, true);
+    assert.ok(wide.content.includes(icon));
+    assert.match(wide.content, /manual resets/);
+    const narrow = fitQuotaRail(quota, width + 6, context, " ");
+    assert.equal(narrow.includesContext, true);
+    assert.equal(visibleWidth(narrow.content), width + 6);
+    assert.ok(narrow.content.includes(icon));
+    assert.match(narrow.content, /82%/);
+    assert.deepEqual(fitQuotaRail(quota, width, context, " "), { content: context, includesContext: true });
+    assert.equal(fitQuotaRail(quota, width - 1, context, " ").includesContext, false);
+  }
 });
