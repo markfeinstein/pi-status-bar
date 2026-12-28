@@ -316,7 +316,7 @@ Pi's working, compaction, summarization, and retry indicators appear in the edit
 
 ### Context progress pill
 
-The default preset uses `statusBar.context.format = "progress"`: a single-line pill shows the context icon and model's context window size (for example, `◫ 272k`). The fill starts at the left cap and finishes at the right cap. Both caps count toward the width, and there is no extra padding around the label by default. The percentage is never printed. Unknown usage leaves the track unfilled. Set the format to `"tokens"` for `used/window` without a fill, or set `"progress"` explicitly on another preset that includes `context_pct`.
+The default preset uses `statusBar.context.format = "progress"`: a single-line pill shows the context icon and model's context window size (for example, `◫ 272k`). The fill starts at the left cap and finishes at the right cap. Both caps count toward the width, and there is no extra padding around the label by default. Set `progress.label` to `"remaining"` to print the percentage left beside the icon instead (for example, `◫ 73% left`). The fill still represents context used. Unknown usage leaves the track unfilled. Set the format to `"tokens"` for `used/window` without a fill, or set `"progress"` explicitly on another preset that includes `context_pct`.
 
 ```json
 {
@@ -334,7 +334,7 @@ The default preset uses `statusBar.context.format = "progress"`: a single-line p
 }
 ```
 
-The `progress` settings shown are optional overrides. By default, fill follows `pillColors.context_pct` (muted teal in the default preset), and the track follows `pillBackground` (dark charcoal if the regular background is transparent). The context icon and the number always use the same foreground across both backgrounds. Hex fill and track colors blend at the fill boundary so it can move by less than a cell; terminal palette colors advance in whole cells. `width` is a minimum **including** the caps (6–40 terminal cells); omit it to fit the label. With Nerd Fonts disabled the pill uses square brackets that fill as well. `progress.border` can accent the empty rounded caps or bracket text. The progress pill stays separate from other pills, and normal drop/wrap rules apply at narrow widths.
+The `progress` settings shown are optional overrides. By default, fill follows `pillColors.context_pct` (muted teal in the default preset), and the track follows `pillBackground` (dark charcoal if the regular background is transparent). The context icon and the number always use the same foreground across both backgrounds. Hex fill and track colors blend at the fill boundary so it can move by less than a cell; terminal palette colors advance in whole cells. `width` is a minimum **including** the caps (6–40 terminal cells); omit it to fit the label. With Nerd Fonts disabled the pill uses square brackets that fill as well. `progress.border` can accent the empty rounded caps or bracket text. The progress pill stays separate from other pills. When subscription quota is present, context stays in its normal position and the quota chip yields space to it.
 
 ### Demo settings
 

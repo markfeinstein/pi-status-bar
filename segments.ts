@@ -431,9 +431,12 @@ const contextPctSegment: StatusLineSegment = {
     const format = ctx.options.context?.format ?? "full";
     if (format === "progress") {
       if (!Number.isFinite(contextWindow) || contextWindow <= 0) return { content: "", visible: false };
-      const label = withIcon(getIcons().context, formatTokens(contextWindow));
+      const progress = ctx.options.context?.progress;
+      const remaining = contextPercent === null || !Number.isFinite(contextPercent)
+        ? "? left" : `${ctx.contextApproximate ? "~" : ""}${Math.ceil(Math.max(0, Math.min(100, 100 - contextPercent)))}% left`;
+      const label = withIcon(getIcons().context, progress?.label === "remaining" ? remaining : formatTokens(contextWindow));
       return {
-        content: renderProgressPill(label, contextPercent, hasNerdFonts(), ctx.options.context?.progress, ctx.contextProgressTheme),
+        content: renderProgressPill(label, contextPercent, hasNerdFonts(), progress, ctx.contextProgressTheme),
         visible: true,
         standalone: true,
       };

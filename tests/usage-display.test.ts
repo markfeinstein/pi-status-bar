@@ -105,6 +105,22 @@ test("context progress shows the context icon and window size with fill on one l
   })).visible, false);
 });
 
+test("remaining context label uses the same foreground for its icon and text across the fill", () => {
+  const options = { context: { format: "progress", progress: {
+    label: "remaining", fill: "ansi:1", track: "ansi:8", text: "terminal:foreground",
+  } } } as const;
+  const render = (contextPercent: number | null, contextApproximate = false) => renderSegment("context_pct", createSegmentContext(options, {
+    contextWindow: 272_000, contextPercent, contextApproximate,
+  })).content;
+  const content = render(27);
+  assert.equal(stripAnsi(content), "[◫ 73% left]");
+  assert.match(content, /\x1b\[39m\x1b\[48;5;1m◫/);
+  assert.match(content, /\x1b\[39m\x1b\[48;5;8m73% left/);
+  assert.equal(stripAnsi(render(null)), "[◫ ? left]");
+  assert.equal(stripAnsi(render(27, true)), "[◫ ~73% left]");
+  assert.equal(stripAnsi(render(100)), "[◫ 0% left]");
+});
+
 test("context progress fills the leading cap before the label, without adding padding", () => {
   const style = { fill: "ansi:4", track: "ansi:0" };
   const empty = renderProgressPill("◫ 272k", 0, false, style);
@@ -433,10 +449,10 @@ test("parseStatusBarConfig accepts context and cache_read formats", () => {
 
 test("parseStatusBarConfig validates context progress sizing and colors", () => {
   const valid = parseStatusBarConfig({
-    context: { format: "progress", progress: { width: 20, border: "ANSI:12", fill: "#2070af", track: "TERMINAL:BACKGROUND", text: "terminal:foreground" } },
+    context: { format: "progress", progress: { label: "remaining", width: 20, border: "ANSI:12", fill: "#2070af", track: "TERMINAL:BACKGROUND", text: "terminal:foreground" } },
   }, PRESET_NAMES);
   assert.deepEqual(valid.segmentOptions.context, {
-    format: "progress", progress: { width: 20, border: "ansi:12", fill: "#2070af", track: "terminal:background", text: "terminal:foreground" },
+    format: "progress", progress: { label: "remaining", width: 20, border: "ansi:12", fill: "#2070af", track: "terminal:background", text: "terminal:foreground" },
   });
   const invalid = parseStatusBarConfig({
     context: { format: "progress", progress: { width: 1e6, border: "terminal:background", fill: "#xyz", track: "red", text: "bogus" } },

@@ -420,12 +420,13 @@ function normalizeSegmentOptions(raw: Record<string, unknown>): StatusLineSegmen
       options.context.format = format;
     }
     if (isRecord(progress)) {
-      const { width } = progress;
+      const { width, label } = progress;
       const border = normalizePillIconForeground(progress.border, "");
       const fill = normalizePillColor(progress.fill, "");
       const track = normalizePillColor(progress.track, "");
       const text = normalizePillIconForeground(progress.text, "");
       options.context.progress = {
+        ...(label === "window" || label === "remaining" ? { label } : {}),
         ...(typeof width === "number" && Number.isInteger(width) && width >= 6 && width <= 40 ? { width } : {}),
         ...(border ? { border } : {}),
         ...(fill ? { fill } : {}),

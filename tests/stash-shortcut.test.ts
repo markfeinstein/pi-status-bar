@@ -505,6 +505,48 @@ test("the single-row context progress pill stays separate and wraps intact", asy
   }
 });
 
+test("quota keeps the context memory pill in the left-hand segment order", async () => {
+  const root = mkdtempSync(join(tmpdir(), "status-bar-context-quota-"));
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: {
+    welcome: false, pills: false, nerdFonts: false, separator: "pipe", secondaryOverflow: "drop",
+    context: { format: "progress", progress: { label: "remaining" } },
+    layout: { left: ["custom:left"], right: ["context_pct", "custom:after", "provider_usage"], secondary: [] },
+    customItems: [{ id: "left" }, { id: "after" }],
+  } }));
+  const { extension, restoreEnv } = await loadStatusBar(root);
+  const fake = createFakePi();
+  const runtime = createCtx({ cwd: root, footerData: {
+    getGitBranch: () => null,
+    getExtensionStatuses: () => new Map([["left", "L"], ["after", "R"]]),
+    getAvailableProviderCount: () => 0,
+    onBranchChange: () => () => {},
+  } });
+  const model = { id: "fixture", name: "fixture", provider: "openai-codex", api: "openai-codex-responses", baseUrl: "https://fixture.invalid" };
+  const ctx = Object.assign(runtime.ctx, {
+    model,
+    modelRegistry: { getApiKeyAndHeaders: async () => ({ ok: true, apiKey: "fixture-only" }), isUsingOAuth: () => false },
+    getContextUsage: () => ({ tokens: 73_440, contextWindow: 272_000, percent: 27 }),
+  });
+  try {
+    extension(fake.pi);
+    await fake.handlers.get("session_start")?.({ reason: "resume" }, ctx);
+    fake.handlers.get("before_provider_request")?.({}, ctx);
+    fake.handlers.get("provider_stream_event")?.({ ...model, model: model.id, data: {
+      type: "codex.rate_limits", rate_limits: { primary: { used_percent: 3, window_minutes: 300 } },
+    } }, ctx);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const widget = runtime.widgets.get("status-bar-top")!;
+    const plain = (width: number) => widget.render(width).join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+    assert.match(plain(50), /^ L \| \[◫ 73% left\] \| R +3% used +$/);
+    assert.equal(plain(14), " [◫ 73% left] ");
+    for (let width = 0; width <= 50; width++) assert.ok(visibleWidth(plain(width)) <= width);
+  } finally {
+    await fake.handlers.get("session_shutdown")?.({}, ctx);
+    restoreEnv();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the renamed commands migrate previous project settings and state", async () => {
   const root = mkdtempSync(join(tmpdir(), "status-bar-migration-"));
   const legacyState = join(root, "powerline-footer");
