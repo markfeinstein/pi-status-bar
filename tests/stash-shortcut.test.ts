@@ -104,6 +104,8 @@ async function loadStatusBar(agentDir: string) {
 function fakeTheme() {
   return {
     fg: (_color: string, text: string) => text,
+    getFgAnsi: (_color: string) => "\x1b[38;5;7m",
+    getBgAnsi: (_color: string) => "\x1b[48;5;4m",
     bold: (text: string) => text,
   };
 }
@@ -537,7 +539,8 @@ test("quota keeps the context memory pill in the left-hand segment order", async
     await new Promise<void>(resolve => setImmediate(resolve));
     const widget = runtime.widgets.get("status-bar-top")!;
     const plain = (width: number) => widget.render(width).join("\n").replace(/\x1b\[[0-9;]*m/g, "");
-    assert.match(plain(50), /^ L \| \[◫ 73% left\] \| R +Quota 97% left +$/);
+    assert.match(plain(50), /^ L \| \[◫ 73% left\] \| R +\[5h 97% left\] $/);
+    assert.ok(widget.render(50)[0]!.includes("\x1b[38;5;7m\x1b[48;5;4m[5h 97% left]"));
     assert.equal(plain(14), " [◫ 73% left] ");
     for (let width = 0; width <= 50; width++) assert.ok(visibleWidth(plain(width)) <= width);
   } finally {

@@ -7,7 +7,7 @@ const SAMPLE_WINDOW = 15 * 60_000;
 const MAX_GAP = 5 * 60_000;
 
 export type QuotaTone = "neutral" | "warning" | "danger";
-export type QuotaDisplay = { remaining: number; tone: QuotaTone; countdown?: string; manualResets?: number };
+export type QuotaDisplay = { remaining: number; tone: QuotaTone; windowPeriod?: string; countdown?: string; manualResets?: number };
 type Plan = Metric & { windowKey: string; remaining: number };
 type Reading = { at: number; remaining: number };
 type Window = { reset: number; latest: Reading; readings: Reading[] };
@@ -89,6 +89,7 @@ export class QuotaPace {
     const { metric, tone } = selected;
     return {
       remaining: metric.remaining, tone,
+      ...(metric.windowPeriod ? { windowPeriod: metric.windowPeriod } : {}),
       ...(tone !== "neutral" && metric.reset !== undefined ? { countdown: duration(metric.reset - now) } : {}),
       ...(manualResets !== undefined && manualResets > 0 ? { manualResets } : {}),
     };

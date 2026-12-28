@@ -18,6 +18,7 @@
 - **Token-only context display** — Set `context.format` to `"tokens"` to show used context versus the model window without the redundant percentage.
 
 ### Changed
+- **Quota pill** — The right-aligned subscription quota shows its time window (for example, `Weekly 18% left`) in a pill colored by the active Pi theme.
 - **Default status bar** — The default preset uses bold, terminal-colored Nerd Font pills below the editor, with branch-only Git polling, context usage and queue on the right, and extension statuses on a second row. Input/output counters and cost are opt-in segments; the context badge no longer shows an auto-compaction indicator. No settings or custom theme are needed.
 - **Independent fork** — Renamed the package to `pi-status-bar` and moved it to `markfeinstein/pi-status-bar`. The commands are `/status-bar` and `/status-bar-perf`, settings use `statusBar` and `statusBarShortcuts`, and environment variables use the `PI_STATUS_BAR_` prefix. Previous settings and theme paths are supported for migration.
 - **Last prompt spacing** — Add a blank row between the last user prompt and the below-editor status line.

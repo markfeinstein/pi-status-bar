@@ -1,24 +1,39 @@
+import type { Theme, ThemeColor } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
+import { ansi } from "./colors.ts";
+import { PILL_LEFT_CAP, PILL_RIGHT_CAP } from "./pills.ts";
 import type { QuotaDisplay, QuotaTone } from "./quota-pace.ts";
 
-const palette: Record<QuotaTone, { fg: string; bg: string }> = {
-  neutral: { fg: "195;219;241", bg: "37;54;71" },
-  warning: { fg: "244;200;121", bg: "69;53;25" },
-  danger: { fg: "255;162;170", bg: "73;39;44" },
+const colors: Record<QuotaTone, { fg: ThemeColor; bg: Parameters<Theme["getBgAnsi"]>[0] }> = {
+  neutral: { fg: "text", bg: "toolPendingBg" },
+  warning: { fg: "warning", bg: "selectedBg" },
+  danger: { fg: "error", bg: "toolErrorBg" },
 };
-const reset = "\x1b[0m";
 
-export function fitQuotaFooter(quota: QuotaDisplay, width: number): string {
-  const { fg, bg } = palette[quota.tone];
-  const { remaining } = quota;
+export function fitQuotaFooter(quota: QuotaDisplay, width: number, theme: Pick<Theme, "getFgAnsi" | "getBgAnsi">, nerdFonts: boolean): string {
+  const { fg, bg } = colors[quota.tone];
+  const ink = theme.getFgAnsi(fg);
+  const background = theme.getBgAnsi(bg);
+  // The caps use foreground ink matching the pill's fill (RGB or indexed).
+  const capInk = background.replace(/^\x1b\[48;/, "\x1b[38;");
+  const filled = capInk !== background;
+  // A terminal-default panel color has no matching foreground escape. Use
+  // theme ink as the fill via reverse video, so system themes still get a pill.
+  const fallbackInk = quota.tone === "neutral" ? theme.getFgAnsi("accent") : ink;
+  const paint = filled ? `${ink}${background}` : `${fallbackInk}\x1b[49;7m`;
+  const cap = filled ? capInk : fallbackInk;
+  const pill = (text: string) => nerdFonts
+    ? `${cap}${PILL_LEFT_CAP}${ansi.reset}${paint}${text}${ansi.reset}${cap}${PILL_RIGHT_CAP}${ansi.reset}`
+    : `${paint}[${text}]${ansi.reset}`;
+  const { remaining, windowPeriod } = quota;
   const percent = remaining > 0 && remaining < 0.1 ? "<0.1%" : `${Math.round(remaining * 10) / 10}%`;
   const label = `${percent} left`;
-  const chip = (text: string) => `\x1b[38;2;${fg};48;2;${bg}m ${text} ${reset}`;
-  const fullChip = chip(`Quota ${label}`);
-  const countdown = quota.countdown ? ` \x1b[38;2;${fg}m↻ ${quota.countdown}${reset}` : "";
-  const compactChip = chip(label);
-  const credits = quota.manualResets ? `\x1b[38;2;137;184;238m${quota.manualResets} manual ${quota.manualResets === 1 ? "reset" : "resets"}${reset} ` : "";
-  return [credits + fullChip + countdown, fullChip + countdown, compactChip + countdown, fullChip, compactChip]
+  const period = windowPeriod === "7d" ? "Weekly" : windowPeriod === "1d" ? "Daily" : windowPeriod;
+  const fullPill = pill(period ? `${period} ${label}` : label);
+  const compactPill = pill(label);
+  const countdown = quota.countdown ? ` ${ink}↻ ${quota.countdown}${ansi.reset}` : "";
+  const credits = quota.manualResets ? `${theme.getFgAnsi("accent")}${quota.manualResets} manual ${quota.manualResets === 1 ? "reset" : "resets"}${ansi.reset} ` : "";
+  return [credits + fullPill + countdown, fullPill + countdown, fullPill, compactPill + countdown, compactPill]
     .find(candidate => visibleWidth(candidate) <= width) ?? "";
 }
 

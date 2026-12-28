@@ -54,7 +54,7 @@ function planWindow(value: unknown, slot: string, label = "Plan"): Metric | unde
   const { used_percent: used, remaining_percent: remaining } = object(value);
   if (!timing || !percent(used) || (remaining != null && (!percent(remaining) || Math.abs(used + remaining - 100) > 1))) return;
   return { label: `${label} ${timing.period}`, remaining: remaining ?? 100 - used, unit: "%", reset: timing.reset,
-    kind: "plan", windowKey: `${slot}:${timing.period}` };
+    kind: "plan", windowKey: `${slot}:${timing.period}`, windowPeriod: timing.period };
 }
 
 function appWindows(payload: unknown, clientId: string): Metric[] {

@@ -302,7 +302,7 @@ test("Codex fallback refreshes automatically, caches the read, and gives live qu
   await tick();
   assert.match(usage.segment(ctx), /^80% left ↻ /);
   assert.match(await usage.details(ctx), /Plan codex 7d: 95% left/);
-  assert.deepEqual(usage.display(ctx), { quota: { remaining: 80, tone: "neutral" } });
+  assert.deepEqual(usage.display(ctx), { quota: { remaining: 80, tone: "neutral", windowPeriod: "5h" } });
   assert.equal(fetch.mock.callCount(), 1);
 
   usage.begin(ctx);
@@ -311,7 +311,7 @@ test("Codex fallback refreshes automatically, caches the read, and gives live qu
   } });
   await tick();
   assert.equal(usage.segment(ctx), "75% left");
-  assert.deepEqual(usage.display(ctx), { quota: { remaining: 75, tone: "neutral" } });
+  assert.deepEqual(usage.display(ctx), { quota: { remaining: 75, tone: "neutral", windowPeriod: "5h" } });
   assert.doesNotMatch(await usage.details(ctx), /Codex plan \(ChatGPT usage\)/);
   assert.equal(fetch.mock.callCount(), 1);
 });
@@ -374,7 +374,7 @@ test("companion reports shared plan quota and app resets using only the Codex cr
   assert.match(details, /App 5h: reset in/);
   assert.doesNotMatch(details, /10% left/);
   assert.match(usage.segment(ctx), /^80% left ↻ /);
-  assert.deepEqual(usage.display(ctx), { quota: { remaining: 80, tone: "neutral" } });
+  assert.deepEqual(usage.display(ctx), { quota: { remaining: 80, tone: "neutral", windowPeriod: "5h" } });
 });
 
 test("companion is off by default even with two usable logins", async t => {
@@ -483,8 +483,8 @@ test("App Server fixture requires Pi's external account before read and never re
   ctx.modelRegistry.getApiKeyAndHeaders = async () => ({ ok: true, apiKey: token });
   assert.match(await usage.details(ctx), /Manual resets: 2 left/);
   assert.equal(usage.segment(ctx, instant), "98% left ↻ 6d 22h · 2 resets");
-  assert.deepEqual(usage.display(ctx, instant), { quota: { remaining: 98, tone: "neutral", manualResets: 2 } });
-  assert.deepEqual(usage.display(ctx, instant + 301_000), {});
+  assert.deepEqual(usage.display(ctx, instant), { quota: { remaining: 98, tone: "neutral", windowPeriod: "7d", manualResets: 2 } });
+  assert.deepEqual(usage.display(ctx, Date.now() + 301_000), {});
   usage.select(context(), false, false);
   assert.deepEqual(usage.display(ctx), {});
 });

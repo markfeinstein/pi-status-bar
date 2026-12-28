@@ -27,7 +27,7 @@ import { getPreset, PRESETS } from "./presets.ts";
 import { getAgentPath, migrateStatusBarState } from "./paths.ts";
 import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mergeSegmentOptions, mergeSegmentsWithCustomItems, nextStatusBarSettingWithOptions, nextStatusBarSettingWithPreset, parseStatusBarConfig, resolvePillForeground } from "./status-bar-config.ts";
 import { getSeparator } from "./separators.ts";
-import { getIcons, setNerdFontsPreference } from "./icons.ts";
+import { getIcons, hasNerdFonts, setNerdFontsPreference } from "./icons.ts";
 import { buildPillUnits, DEFAULT_PILL_BACKGROUND, TERMINAL_BACKGROUND, type PillSegment, wrapInPillGroup } from "./pills.ts";
 import { ProviderUsage } from "./provider-usage.ts";
 import { formatDuration, renderSegment } from "./segments.ts";
@@ -1197,6 +1197,7 @@ function computeResponsiveLayout(
   presetDef: ReturnType<typeof getPreset>,
   allSegmentIds: StatusLineSegmentId[],
   availableWidth: number,
+  theme: Theme,
 ): ResponsiveLayout {
   const separatorStyle = config.separator ?? presetDef.separator;
   const separator = config.pills ? " " : ` ${getFgAnsiCode("sep")}${getSeparator(separatorStyle).left}${ansi.reset} `;
@@ -1214,7 +1215,8 @@ function computeResponsiveLayout(
   const context = ctx.providerQuota ? renderedParts.find(part => part.id === "context_pct"
     && part.standalone && part.width + baseOverhead <= availableWidth) : undefined;
   const contextBudget = context ? context.width + config.padding + 1 : 0;
-  const quota = ctx.providerQuota ? fitQuotaFooter(ctx.providerQuota, availableWidth - baseOverhead - contextBudget) : "";
+  const quota = ctx.providerQuota
+    ? fitQuotaFooter(ctx.providerQuota, availableWidth - baseOverhead - contextBudget, theme, hasNerdFonts()) : "";
   const topWidth = quota ? availableWidth - visibleWidth(quota) - config.padding - 1 : availableWidth;
   const renderedUnits = buildRenderedStatusUnits(renderedParts);
   if (renderedUnits.length === 0) {
@@ -3210,7 +3212,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
     }
 
     lastLayoutWidth = width;
-    lastLayoutResult = computeResponsiveLayout(segmentCtx, presetDef, allSegmentIds, width);
+    lastLayoutResult = computeResponsiveLayout(segmentCtx, presetDef, allSegmentIds, width, theme);
     lastLayoutTimestamp = now;
     layoutDirty = false;
     forceNextLayoutRecompute = false;

@@ -7,6 +7,7 @@ export interface Metric {
   detailsOnly?: boolean;
   kind?: "manual-resets" | "plan";
   windowKey?: string;
+  windowPeriod?: string;
 }
 
 type RecordValue = Record<string, unknown>;
@@ -124,7 +125,8 @@ export function codexMetrics(value: unknown): Metric[] {
       const seconds = count(window.resetsAt);
       metrics.push({ label: `Plan ${name} ${period}`, remaining: used !== undefined && used <= 100 ? 100 - used : undefined,
         unit: "%", reset: seconds !== undefined && seconds < 253402300800 ? seconds * 1000 : undefined,
-        ...(key === id ? { kind: "plan" as const, windowKey: `${key}:${slot}:${minutes ?? "unknown"}` } : {}) });
+        ...(key === id ? { kind: "plan" as const, windowKey: `${key}:${slot}:${minutes ?? "unknown"}`,
+          windowPeriod: minutes ? period : undefined } : {}) });
     }
     const credits = record(group.credits);
     if (credits.hasCredits === true && credits.unlimited !== true) metrics.push({ label: `${name} balance`, remaining: number(credits.balance), unit: " credits" });
