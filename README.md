@@ -316,7 +316,7 @@ Pi's working, compaction, summarization, and retry indicators appear in the edit
 
 ### Context progress pill
 
-The default preset uses `statusBar.context.format = "progress"`: a single-line pill shows the context icon and model's context window size (for example, `◫ 272k`). The background fills as the current context grows; the percentage is never printed. Unknown usage leaves the track unfilled. Set the format to `"tokens"` for `used/window` without a fill, or set `"progress"` explicitly on another preset that includes `context_pct`.
+The default preset uses `statusBar.context.format = "progress"`: a single-line pill shows the context icon and model's context window size (for example, `◫ 272k`). The background fills as the current context grows, with a fractional block in the padding to show changes below one full cell; the percentage is never printed. Unknown usage leaves the track unfilled. Set the format to `"tokens"` for `used/window` without a fill, or set `"progress"` explicitly on another preset that includes `context_pct`.
 
 ```json
 {

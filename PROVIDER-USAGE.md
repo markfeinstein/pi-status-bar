@@ -54,6 +54,10 @@ Inventory: installed stock **Pi 1.11.0**, `pi-ai`'s `providers/all.js` (`getBuil
 | `typesafe` | K | classifier only | None: no active chat transport |
 | `models.json`, proxies, local servers, extension providers, other IDs/modes | K, O, custom, anonymous | any | H/S if Pi forwards the hooks and can resolve the route. No arbitrary account URL. Virtual routes without attributable model events cannot reliably report underlying accounts. |
 
+### Direct ChatGPT sign-in versus Codex
+
+On the `openai` route with ChatGPT sign-in, see [ChatGPT usage settings](https://chatgpt.com/settings/usage) for plan usage. The direct OAuth token can authorize inference or model catalog reads, but this plugin has no supported numerical plan quota source for that credential. [Other Pi extensions](https://github.com/narumiruna/pi-extensions/blob/main/packages/pi-usage/docs/providers/openai.md#companion-setup-and-settings) use a separate `openai-codex` OAuth login for the same account and workspace to query undocumented ChatGPT endpoints. That companion login leaves the inference model on `openai`; it is not a rate-limit header, and the shared plan balance is distinct from any app-specific limit. This plugin does not query those endpoints or use one login to infer another's quota.
+
 ### Codex setup
 
 Set `PI_STATUS_BAR_CODEX_BIN` to the **absolute path of a trusted official Codex executable** supporting [App Server external ChatGPT tokens and `account/rateLimits/read`](https://developers.openai.com/codex/app-server/), then start Pi and select `openai-codex` with Pi OAuth. This extra opt-in authorizes that binary to receive Pi's current access token via local stdio. No executable is discovered on PATH automatically. Without this setting, an account claim, a compatible server or successful external authentication, no Codex account data is shown.

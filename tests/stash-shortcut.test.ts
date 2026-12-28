@@ -407,7 +407,8 @@ test("the default bar shows one-line context progress and only reported provider
     getApiKeyAndHeaders: async () => ({ ok: true, apiKey: "fixture-only" }),
     isUsingOAuth: () => false,
   });
-  Object.assign(ctx, { getContextUsage: () => ({ tokens: 73_440, contextWindow: 272_000, percent: 27 }) });
+  let percent = 2.5;
+  Object.assign(ctx, { getContextUsage: () => ({ tokens: 2_720 * percent, contextWindow: 272_000, percent }) });
   try {
     extension(fake.pi);
     await fake.handlers.get("session_start")?.({ reason: "resume" }, ctx);
@@ -415,7 +416,12 @@ test("the default bar shows one-line context progress and only reported provider
     const lines = render();
     assert.equal(lines.length, 1);
     assert.ok(lines[0]!.includes(`${NERD_ICONS.context} 272k`) || lines[0]!.includes("◫ 272k"));
-    assert.doesNotMatch(lines.join("\n"), /27%|API req/);
+    assert.doesNotMatch(lines.join("\n"), /2\.5%|API req/);
+    assert.match(lines[0]!, /▎/);
+    percent = 8;
+    await fake.handlers.get("turn_end")?.({}, ctx);
+    assert.match(render()[0]!, /▊/);
+    assert.equal(visibleWidth(render()[0]!), visibleWidth(lines[0]!));
 
     fake.handlers.get("before_provider_request")?.({}, ctx);
     fake.handlers.get("after_provider_response")?.({ headers: { "x-ratelimit-remaining-requests": "42" } }, ctx);

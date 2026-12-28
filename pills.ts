@@ -69,6 +69,7 @@ function fgAnsi(color: string): string {
 }
 
 const progressLabelGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const partialFill = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
 
 /** Render a single-row progress track, keeping wide icons and graphemes intact. */
 export function renderProgressPill(label: string, percent: number | null, nerdFonts: boolean, options: ContextProgressOptions = {}): string {
@@ -76,7 +77,8 @@ export function renderProgressPill(label: string, percent: number | null, nerdFo
   const labelWidth = visibleWidth(plainLabel);
   const width = Math.max(options.width ?? 10, labelWidth + 2);
   const fraction = percent !== null && Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : 0;
-  const target = Math.floor(width * fraction);
+  const eighths = fraction > 0 ? Math.max(1, Math.floor(width * 8 * fraction)) : 0;
+  const target = Math.floor(eighths / 8);
   const fillColor = options.fill ?? "#2e71cf";
   const trackColor = options.track ?? "#263249";
   const textColor = options.text ?? "terminal:bright-white";
@@ -97,8 +99,15 @@ export function renderProgressPill(label: string, percent: number | null, nerdFo
     return color === TERMINAL_BACKGROUND ? " " : `${fgAnsi(color)}${glyph}${reset}`;
   };
   const filledBody = filled ? bgAnsi(fillColor) + body.slice(0, fillEnd) : "";
-  const unfilledBody = filled < width ? bgAnsi(trackColor) + body.slice(fillEnd) : "";
-  return cap(nerdFonts ? PILL_LEFT_CAP : "[", filled ? fillColor : trackColor)
+  // Use a fractional block in a blank cell only, never over the icon or label.
+  // That makes the first few percent visible without changing the pill width.
+  const inPadding = fillEnd < leftPadding || fillEnd >= leftPadding + plainLabel.length;
+  const edge = filled === target && inPadding && body[fillEnd] === " " && fillColor !== TERMINAL_BACKGROUND
+    ? partialFill[eighths % 8] : "";
+  const unfilledBody = filled < width
+    ? bgAnsi(trackColor) + (edge ? fgAnsi(fillColor) + edge + fgAnsi(textColor) : "") + body.slice(fillEnd + (edge ? 1 : 0))
+    : "";
+  return cap(nerdFonts ? PILL_LEFT_CAP : "[", filled || edge ? fillColor : trackColor)
     + fgAnsi(textColor) + filledBody + unfilledBody + reset
     + cap(nerdFonts ? PILL_RIGHT_CAP : "]", filled === width ? fillColor : trackColor);
 }

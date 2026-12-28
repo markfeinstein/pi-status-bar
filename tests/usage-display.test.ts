@@ -90,7 +90,7 @@ test("context progress shows the context icon and window size with fill on one l
   const render = (contextPercent: number | null) => renderSegment("context_pct", createSegmentContext(options, {
     contextTokens: contextPercent === null ? null : 73_440, contextWindow: 272_000, contextPercent,
   }));
-  const partial = render(27);
+  const partial = render(25);
   assert.equal(stripAnsi(partial.content), "[ ◫ 272k ]");
   assert.equal(partial.content, "\x1b[38;5;12m[\x1b[0m\x1b[38;5;15m\x1b[48;5;4m ◫\x1b[48;5;0m 272k \x1b[0m\x1b[38;5;12m]\x1b[0m");
   assert.equal(partial.standalone, true);
@@ -104,6 +104,17 @@ test("context progress shows the context icon and window size with fill on one l
   })).visible, false);
 });
 
+test("context progress changes below 10% without adding a cell or obscuring the label", () => {
+  const style = { fill: "ansi:4", track: "ansi:0" };
+  const empty = renderProgressPill("◫ 272k", 0, false, style);
+  const early = renderProgressPill("◫ 272k", 2.5, false, style);
+  const later = renderProgressPill("◫ 272k", 8, false, style);
+  assert.equal(stripAnsi(empty), "[  ◫ 272k  ]");
+  assert.equal(stripAnsi(early), "[▎ ◫ 272k  ]");
+  assert.equal(stripAnsi(later), "[▊ ◫ 272k  ]");
+  for (const content of [empty, early, later]) assert.equal(visibleWidth(content), 12);
+});
+
 test("context progress does not split a wide custom icon at the fill boundary", () => {
   const content = renderProgressPill("\x1b[31m界\x1b[0m 272k", 25, false, { width: 9, fill: "ansi:4", track: "ansi:0" });
   assert.equal(stripAnsi(content), "[ 界 272k ]");
@@ -114,7 +125,7 @@ test("context progress does not split a wide custom icon at the fill boundary", 
 
 test("Nerd Font caps match the fill and track unless an accent is configured", () => {
   const style = { fill: "ansi:4", track: "ansi:0" };
-  assert.equal(stripAnsi(renderProgressPill("272k", 27, true, style)), `${PILL_LEFT_CAP}   272k   ${PILL_RIGHT_CAP}`);
+  assert.equal(stripAnsi(renderProgressPill("272k", 27, true, style)), `${PILL_LEFT_CAP}  ▋272k   ${PILL_RIGHT_CAP}`);
   for (const [percent, left, right] of [[0, 0, 0], [27, 4, 0], [100, 4, 4]] as const) {
     const content = renderProgressPill("272k", percent, true, style);
     assert.ok(content.startsWith(`\x1b[38;5;${left}m${PILL_LEFT_CAP}`));

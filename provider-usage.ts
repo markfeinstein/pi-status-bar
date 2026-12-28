@@ -27,7 +27,7 @@ async function identify(ctx: Context, model: Model) {
   const adapter = adapters.get(provider);
   let reason = provider === "openai"
     ? oauth
-      ? "Direct OpenAI ChatGPT sign-in does not expose account quota through a source this plugin supports. The Codex App Server applies only to openai-codex. This route can only show rate limits the provider reports during a request."
+      ? "Direct ChatGPT sign-in: no supported numerical plan quota source for this login. This route can show only reported request limits. See https://chatgpt.com/settings/usage. Extensions that show plan or app quotas here use a separate openai-codex companion login and experimental ChatGPT endpoints; this plugin does not query those endpoints."
       : "This OpenAI API route can show request and token rate limits from response headers, not account quota. Send a prompt, then check again. If the provider does not send those headers, usage remains unavailable."
     : "No supported account quota source for this route. Only documented rate-limit headers or stream metadata are used; some transports never send them.";
   let lookup: Lookup | undefined;

@@ -197,7 +197,9 @@ test("direct OpenAI reports why account quota is unavailable for each authentica
   assert.match(await usage.details(ctx), /response headers, not account quota/);
   ctx.modelRegistry.isUsingOAuth = () => true;
   usage.stop();
-  assert.match(await usage.details(ctx), /Codex App Server applies only to openai-codex/);
+  const details = await usage.details(ctx);
+  assert.match(details, /https:\/\/chatgpt\.com\/settings\/usage/);
+  assert.match(details, /separate openai-codex companion login/);
 });
 
 test("failures back off without exposing server errors", async t => {
