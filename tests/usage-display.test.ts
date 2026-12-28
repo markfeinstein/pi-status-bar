@@ -121,6 +121,21 @@ test("context progress fills the leading cap before the label, without adding pa
   assert.equal(visibleWidth(renderProgressPill("◫ 272k", 0, false, { width: 10 })), 10);
 });
 
+test("RGB progress shades the boundary without changing the icon or number foreground", () => {
+  const label = "◫ 272k";
+  const render = (percent: number) => renderProgressPill(label, percent, true);
+  assert.notEqual(render(2.5), render(8));
+  for (const percent of [8, 18, 36, 54, 72, 91]) {
+    const line = render(percent);
+    assert.equal(stripAnsi(line), `${PILL_LEFT_CAP}${label}${PILL_RIGHT_CAP}`);
+    assert.equal(visibleWidth(line), 8);
+    const body = line.slice(line.indexOf("\x1b[0m") + 4, line.lastIndexOf("\x1b[38;2;"));
+    assert.ok([...body.matchAll(/\x1b\[38;5;(\d+)m/g)].every(([, color]) => color === "15"));
+    assert.notEqual(line, render(percent + 1));
+  }
+  assert.match(render(50), /\x1b\[38;5;15m\x1b\[48;2;50;108;99m◫ 2/);
+});
+
 test("context progress does not split a wide custom icon at the fill boundary", () => {
   const content = renderProgressPill("\x1b[31m界\x1b[0m 272k", 25, false, { width: 9, fill: "ansi:4", track: "ansi:0" });
   assert.equal(stripAnsi(content), "[界 272k]");

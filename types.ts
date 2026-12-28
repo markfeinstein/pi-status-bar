@@ -227,7 +227,7 @@ export interface SegmentContext {
   contextPercent: number | null;
   contextWindow: number;
   contextApproximate: boolean;
-  contextProgressTheme?: { fill?: string; track?: string; fillText?: string; trackText?: string; bold?: boolean };
+  contextProgressTheme?: { fill?: string; track?: string; text?: string; bold?: boolean };
   customCompactionEnabled: boolean;
   usingSubscription: boolean;
   /** Force token input/output/cache segments to render even when their value is zero. */

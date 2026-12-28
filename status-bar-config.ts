@@ -2,6 +2,8 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { normalizeCostCurrency } from "./currency-rates.ts";
 import {
   DEFAULT_PILL_BACKGROUND,
+  DEFAULT_PROGRESS_FILL,
+  DEFAULT_PROGRESS_TEXT,
   isTerminalPaletteColor,
   TERMINAL_BACKGROUND,
   TERMINAL_FOREGROUND,
@@ -464,7 +466,7 @@ export function mergeSegmentOptions(
 }
 
 const DEFAULT_PILL_COLORS = {
-  context_pct: "terminal:bright-blue",
+  context_pct: DEFAULT_PROGRESS_FILL,
   model: "terminal:bright-magenta",
   thinking: "terminal:bright-cyan",
   path: "terminal:bright-blue",
@@ -475,7 +477,7 @@ const DEFAULT_PILL_COLORS = {
   queue: "terminal:bright-yellow",
 };
 const DEFAULT_PILL_TEXT_COLORS = Object.fromEntries(
-  Object.keys(DEFAULT_PILL_COLORS).map((id) => [id, "terminal:black"]),
+  Object.keys(DEFAULT_PILL_COLORS).map((id) => [id, id === "context_pct" ? DEFAULT_PROGRESS_TEXT : "terminal:black"]),
 );
 const DEFAULT_PILL_GROUPS = [
   ["model", "thinking"],

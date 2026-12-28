@@ -417,11 +417,17 @@ test("the default bar shows one-line context progress and only reported provider
     assert.equal(lines.length, 1);
     assert.ok(lines[0]!.includes(`${NERD_ICONS.context} 272k`) || lines[0]!.includes("◫ 272k"));
     assert.doesNotMatch(lines.join("\n"), /2\.5%|API req/);
-    assert.ok(lines[0]!.includes(`\x1b[38;5;12m${PILL_LEFT_CAP}`), "the leading cap uses the same terminal palette as regular pills");
-    assert.ok(lines[0]!.includes(`\x1b[38;5;8m${PILL_RIGHT_CAP}`));
+    assert.ok(lines[0]!.includes(`\x1b[38;2;32;52;52m${PILL_LEFT_CAP}`), "the leading cap shows partial fill at low usage");
+    assert.ok(lines[0]!.includes(`\x1b[38;2;28;38;40m${PILL_RIGHT_CAP}`));
+    percent = 8;
+    await fake.handlers.get("turn_end")?.({}, ctx);
+    assert.ok(render()[0]!.includes(`\x1b[38;2;42;83;78m${PILL_LEFT_CAP}`));
+    percent = 50;
+    await fake.handlers.get("turn_end")?.({}, ctx);
+    assert.match(render()[0]!, /\x1b\[48;2;50;108;99m\x1b\[1m\S+ 2\x1b\[0m/, "the fill advances into the digits");
     percent = 100;
     await fake.handlers.get("turn_end")?.({}, ctx);
-    assert.ok(render()[0]!.includes(`\x1b[38;5;12m${PILL_RIGHT_CAP}`));
+    assert.ok(render()[0]!.includes(`\x1b[38;2;50;108;99m${PILL_RIGHT_CAP}`));
     assert.equal(visibleWidth(render()[0]!), visibleWidth(lines[0]!));
 
     fake.handlers.get("before_provider_request")?.({}, ctx);

@@ -35,7 +35,7 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
   assert.equal(config.pillBackground, "terminal:background");
   assert.equal(config.pillForeground, "terminal:foreground");
   assert.deepEqual(config.pillColors, {
-    context_pct: "terminal:bright-blue",
+    context_pct: "#326c63",
     model: "terminal:bright-magenta",
     thinking: "terminal:bright-cyan",
     path: "terminal:bright-blue",
@@ -45,7 +45,10 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
     shell_mode: "terminal:bright-green",
     queue: "terminal:bright-yellow",
   });
-  assert.deepEqual(config.pillTextColors, Object.fromEntries(Object.keys(config.pillColors).map((id) => [id, "terminal:black"])));
+  assert.deepEqual(config.pillTextColors, {
+    ...Object.fromEntries(Object.keys(config.pillColors).map((id) => [id, "terminal:black"])),
+    context_pct: "terminal:bright-white",
+  });
   assert.deepEqual(config.pillGroups, [["model", "thinking"], ["path", "git"]]);
   assert.equal(NERD_ICONS.branch, "󰘬");
 });

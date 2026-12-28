@@ -259,7 +259,7 @@ The `default` preset uses bold, grouped pills and enables Nerd Fonts. Set `statu
       "token_in": "terminal:bright-blue",
       "token_out": "terminal:bright-blue",
       "cache_read": "terminal:bright-blue",
-      "context_pct": "terminal:bright-blue",
+      "context_pct": "#326c63",
       "cost": "terminal:bright-yellow",
       "model": "terminal:bright-magenta",
       "thinking": "terminal:bright-cyan",
@@ -325,16 +325,16 @@ The default preset uses `statusBar.context.format = "progress"`: a single-line p
       "format": "progress",
       "progress": {
         "width": 10,
-        "fill": "terminal:bright-blue",
-        "track": "terminal:bright-black",
-        "text": "terminal:white"
+        "fill": "#326c63",
+        "track": "#1c2628",
+        "text": "terminal:bright-white"
       }
     }
   }
 }
 ```
 
-The `progress` settings shown are optional overrides. By default, fill follows `pillColors.context_pct`, the track follows `pillBackground` (terminal bright black when the regular background is transparent), and the filled text follows the context pill's text color. `width` is a minimum **including** the caps (6–40 terminal cells); omit it to fit the label. With Nerd Fonts disabled the pill uses square brackets that fill as well. `progress.border` can accent the empty rounded caps or bracket text. The progress pill stays separate from other pills, and normal drop/wrap rules apply at narrow widths.
+The `progress` settings shown are optional overrides. By default, fill follows `pillColors.context_pct` (muted teal in the default preset), and the track follows `pillBackground` (dark charcoal if the regular background is transparent). The context icon and the number always use the same foreground across both backgrounds. Hex fill and track colors blend at the fill boundary so it can move by less than a cell; terminal palette colors advance in whole cells. `width` is a minimum **including** the caps (6–40 terminal cells); omit it to fit the label. With Nerd Fonts disabled the pill uses square brackets that fill as well. `progress.border` can accent the empty rounded caps or bracket text. The progress pill stays separate from other pills, and normal drop/wrap rules apply at narrow widths.
 
 ### Demo settings
 

@@ -3129,7 +3129,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
       contextProgressTheme: {
         fill: config.pillColors.context_pct,
         track: config.pillBackground === TERMINAL_BACKGROUND ? undefined : config.pillBackground,
-        fillText: config.pillTextColors.context_pct || resolvePillForeground(config.pillForeground) || undefined,
+        text: config.pillTextColors.context_pct || resolvePillForeground(config.pillForeground) || undefined,
         bold: config.bold,
       },
       customCompactionEnabled: customCompactionEnabled || extensionStatuses.has(CUSTOM_COMPACTION_STATUS_KEY),
