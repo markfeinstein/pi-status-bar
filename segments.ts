@@ -663,6 +663,14 @@ export const SEGMENTS: Record<BuiltinStatusLineSegmentId, StatusLineSegment> = {
   token_in: tokenInSegment,
   token_out: tokenOutSegment,
   token_total: tokenTotalSegment,
+  provider_usage: {
+    id: "provider_usage",
+    render(ctx) {
+      return ctx.providerUsage
+        ? { content: color(ctx, "tokens", ctx.providerUsage), visible: true }
+        : { content: "", visible: false };
+    },
+  },
   cost: costSegment,
   context_pct: contextPctSegment,
   context_total: contextTotalSegment,

@@ -29,6 +29,7 @@ import { collectHiddenExtensionStatusKeys, getNotificationExtensionStatuses, mer
 import { getSeparator } from "./separators.ts";
 import { getIcons, setNerdFontsPreference } from "./icons.ts";
 import { buildPillUnits, DEFAULT_PILL_BACKGROUND, type PillSegment, wrapInPillGroup } from "./pills.ts";
+import { ProviderUsage } from "./provider-usage.ts";
 import { formatDuration, renderSegment } from "./segments.ts";
 import { resolveThinkingLevelSelection } from "./thinking-level.ts";
 import { getGitStatus, invalidateGitStatus, invalidateGitBranch, subscribeGitUpdates } from "./git-status.ts";
@@ -1119,6 +1120,14 @@ export function renderFastStatusBarEditor(
 // Status Line Builder
 // ═══════════════════════════════════════════════════════════════════════════
 
+function getConfiguredSegments(preset = getPreset(config.preset)): StatusLineSegmentId[] {
+  const { leftSegments, rightSegments, secondarySegments } = mergeSegmentsWithCustomItems(preset, config.customItems, {
+    layout: config.layout,
+    disabledSegments: config.disabledSegments,
+  });
+  return [...leftSegments, ...rightSegments, ...secondarySegments];
+}
+
 type RenderedStatusUnit = Omit<RenderedSegment, "visible" | "pillColorKey"> & {
   width: number;
   pillParts?: readonly PillSegment[];
@@ -1958,8 +1967,28 @@ export default function statusBarExtension(pi: ExtensionAPI) {
     if (updated) deliverQueueItem(ctx, updated);
   }
 
-  // Track session start
+  const usage = new ProviderUsage(() => {
+    lastLayoutResult = null;
+    requestStatusRender();
+  });
+  // Use the same resolved layout as the renderer. Headless sessions need
+  // no automatic quota reads.
+  const syncProviderUsage = (ctx: Parameters<ProviderUsage["select"]>[0] & { hasUI: boolean }) => {
+    if (enabled && ctx.hasUI && getConfiguredSegments().includes("provider_usage")) usage.select(ctx, true);
+    else usage.stop();
+  };
+
+  pi.on("before_provider_request", (_event, ctx) => { usage.begin(ctx); });
+  pi.on("after_provider_response", (event, ctx) => { usage.headers(ctx, event.headers); });
+  // Pi 1.11 adds this event; older peer types only declare the HTTP hooks.
+  type StreamArgs = Parameters<ProviderUsage["stream"]>;
+  const onStream = pi.on as unknown as (
+    name: "provider_stream_event", handler: (event: StreamArgs[1], ctx: StreamArgs[0]) => void,
+  ) => void;
+  onStream.call(pi, "provider_stream_event", (event, ctx) => usage.stream(ctx, event));
+
   pi.on("session_start", async (event, ctx) => {
+    usage.stop();
     dismissWelcome(ctx);
     clearCompletedTurnDisplay();
     stopWorkingStatusTimer();
@@ -1995,6 +2024,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
     activeStatusBarSetting = settings.statusBar;
     config = parseStatusBarConfig(activeStatusBarSetting, PRESET_NAMES);
     setNerdFontsPreference(config.nerdFonts);
+    syncProviderUsage(ctx);
     warnInvalidSegmentSettings(ctx);
     stashedPromptHistory = readPersistedStashHistory();
     bashModeActive = false;
@@ -2028,6 +2058,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
   });
 
   pi.on("session_shutdown", async (event, ctx) => {
+    usage.stop();
     clearCompletedTurnDisplay();
     stopWorkingStatusTimer();
     try {
@@ -2111,6 +2142,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
   });
 
   pi.on("model_select", async (_event, ctx) => {
+    syncProviderUsage(ctx);
     currentCtx = ctx;
     coreContextUsageCache.reset();
     requestStatusRender();
@@ -2740,14 +2772,20 @@ export default function statusBarExtension(pi: ExtensionAPI) {
 
   // Command to toggle/configure
   pi.registerCommand("status-bar", {
-    description: "Configure Pi Status Bar (toggle, preset, placement)",
+    description: "Configure Pi Status Bar (toggle, preset, placement, usage)",
     handler: async (args, ctx) => {
       // Update context reference (command ctx may have more methods)
       currentCtx = ctx;
 
+      if (args?.trim().toLowerCase() === "usage") {
+        ctx.ui.notify(await usage.details(ctx), "info");
+        return;
+      }
+
       if (!args?.trim()) {
         // Toggle
         enabled = !enabled;
+        syncProviderUsage(ctx);
         if (enabled) {
           setupCustomEditor(ctx);
           ctx.ui.notify("Status Bar enabled", "info");
@@ -2811,6 +2849,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
         activeStatusBarSetting = nextStatusBarSettingWithPreset(activeStatusBarSetting, preset);
         config = parseStatusBarConfig(activeStatusBarSetting, PRESET_NAMES);
         setNerdFontsPreference(config.nerdFonts);
+        syncProviderUsage(ctx);
         resetLayoutCache();
         if (enabled) {
           setupCustomEditor(ctx);
@@ -3094,6 +3133,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
       sessionId: ctx.sessionManager?.getSessionId?.(),
       sessionName: ctx.sessionManager?.getSessionName?.(),
       cwd: ctx.cwd,
+      providerUsage: allSegmentIds.includes("provider_usage") ? usage.segment(ctx) : undefined,
       usageStats: { input, output, cacheRead, cacheWrite, cost, subagentCost },
       lastRequestCache,
       contextTokens,
@@ -3141,15 +3181,7 @@ export default function statusBarExtension(pi: ExtensionAPI) {
     }
 
     const presetDef = getPreset(config.preset);
-    const mergedSegments = mergeSegmentsWithCustomItems(presetDef, config.customItems, {
-      layout: config.layout,
-      disabledSegments: config.disabledSegments,
-    });
-    const allSegmentIds = [
-      ...mergedSegments.leftSegments,
-      ...mergedSegments.rightSegments,
-      ...mergedSegments.secondarySegments,
-    ];
+    const allSegmentIds = getConfiguredSegments(presetDef);
     let segmentCtx: SegmentContext;
     try {
       segmentCtx = editorPerf.options.enabled

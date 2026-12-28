@@ -45,6 +45,7 @@ export const BUILTIN_STATUS_LINE_SEGMENT_IDS = [
   "token_in",
   "token_out",
   "token_total",
+  "provider_usage",
   "cost",
   "context_pct",
   "context_total",
@@ -218,6 +219,7 @@ export interface SegmentContext {
   
   // Computed
   usageStats: UsageStats;
+  providerUsage?: string;
   // Latest request on the active branch since the last compaction or model switch; undefined until one completes.
   lastRequestCache?: RequestCacheUsage;
   contextTokens: number | null;

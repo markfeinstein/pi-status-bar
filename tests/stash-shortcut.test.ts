@@ -390,6 +390,52 @@ async function renderSecondaryOverflowFooter(secondaryOverflow: string | undefin
   }
 }
 
+test("the default bar shows the outlined context and only shows reported provider usage", async () => {
+  const root = mkdtempSync(join(tmpdir(), "status-bar-default-usage-"));
+  writeAgentSettings(root);
+  const { extension, restoreEnv } = await loadStatusBar(root);
+  const fake = createFakePi();
+  const runtime = createCtx({ cwd: root, footerData: {
+    getGitBranch: () => "fixture",
+    getExtensionStatuses: () => new Map(),
+    getAvailableProviderCount: () => 0,
+    onBranchChange: () => () => {},
+  } });
+  const ctx = runtime.ctx;
+  Object.assign(ctx.model, { id: "test", api: "custom", baseUrl: "https://example.invalid" });
+  Object.assign(ctx.modelRegistry, {
+    getApiKeyAndHeaders: async () => ({ ok: true, apiKey: "fixture-only" }),
+    isUsingOAuth: () => false,
+  });
+  Object.assign(ctx, { getContextUsage: () => ({ tokens: 73_440, contextWindow: 272_000, percent: 27 }) });
+  try {
+    extension(fake.pi);
+    await fake.handlers.get("session_start")?.({ reason: "resume" }, ctx);
+    const render = () => runtime.widgets.get("status-bar-top")!.render(180);
+    const lines = render();
+    assert.ok(lines[0]?.includes("╭") && lines[1]?.includes("272k") && lines[2]?.includes("╰"));
+    assert.doesNotMatch(lines.join("\n"), /27%|API req/);
+
+    fake.handlers.get("before_provider_request")?.({}, ctx);
+    fake.handlers.get("after_provider_response")?.({ headers: { "x-ratelimit-remaining-requests": "42" } }, ctx);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.match(render()[1]!, /API req 42/);
+
+    writeFileSync(join(root, "settings.json"), JSON.stringify({ statusBar: {
+      welcome: false, disabledSegments: ["provider_usage"],
+    } }));
+    await fake.handlers.get("session_start")?.({ reason: "reload" }, ctx);
+    fake.handlers.get("before_provider_request")?.({}, ctx);
+    fake.handlers.get("after_provider_response")?.({ headers: { "x-ratelimit-remaining-requests": "41" } }, ctx);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.doesNotMatch(render().join("\n"), /API req/);
+  } finally {
+    await fake.handlers.get("session_shutdown")?.({}, ctx);
+    restoreEnv();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the outlined context window aligns with neighboring cells and can wrap intact", async () => {
   const root = mkdtempSync(join(tmpdir(), "status-bar-context-progress-"));
   const settings = {

@@ -82,6 +82,7 @@ Set `statusBar.queue.compactPromptMode` to `"native"` if you want `/compact <tex
 
 In `"native"` mode, messages you send while a compaction is running also go to Pi's own queue, which sends them when compaction ends, including when it fails. The default mode is `"queue"`, which holds them in Pi Status Bar's post-compaction queue as before.
 
+- `/status-bar usage` — show provider-reported quotas, rate limits, balances and reset times when available. See [setup and coverage by provider, auth and transport](PROVIDER-USAGE.md).
 - `/status-bar placement below` — put the primary status bar below the editor (the default)
 - `/status-bar placement above` — move it above the editor
 - `/status-bar placement toggle` — switch between above and below
@@ -102,7 +103,7 @@ You can also set it in the agent settings file (`~/.pi/agent/settings.json` by d
 
 | Preset | Description |
 |--------|-------------|
-| `default` | Left: path basename, Git branch, model, thinking, shell mode. Right: context used versus the model window, queue. Second row: extension statuses. |
+| `default` | Left: path basename, Git branch, model, thinking, shell mode. Right: outlined context progress, queue, and provider usage when reported. Second row: extension statuses. |
 | `minimal` | Just path (basename), git, context |
 | `compact` | Model, git, cost, context |
 | `full` | Everything including hostname, time, abbreviated path |
@@ -185,6 +186,10 @@ Set `statusBar.disabledSegments` to hide built-in or configured custom segments 
 ```
 
 Built-in names are listed under Segments below. Custom items use `custom:<id>`. Unknown names are ignored with a startup warning.
+
+### Provider usage
+
+The default preset shows one current provider-reported limit or balance, with a reset countdown when supplied. The segment stays hidden without a provider report; session tokens and context size are never used to estimate quota. Use `/status-bar usage` to see all reported windows, balances, and reset credits. Other presets can add `provider_usage` to `statusBar.layout`; to hide it and turn off automatic account reads, add it to `statusBar.disabledSegments`. Some providers support background account reads; Codex requires a separate trusted-executable opt-in. See [sources, setup, privacy and coverage](PROVIDER-USAGE.md).
 
 ### Custom layout
 
@@ -311,7 +316,7 @@ Pi's working, compaction, summarization, and retry indicators appear in the edit
 
 ### Outlined context progress pill
 
-Set `statusBar.context.format` to `"progress"` to show just the model's context window size (for example, `272k`). The background fills as the current context grows; the percentage is never printed. Unknown usage leaves the track unfilled. Keep `context_pct` in your layout (it is already in the default preset).
+The default preset uses `statusBar.context.format = "progress"`: the pill shows just the model's context window size (for example, `272k`). The background fills as the current context grows; the percentage is never printed. Unknown usage leaves the track unfilled. Set the format to `"tokens"` for the previous one-row `used/window` display, or set `"progress"` explicitly on another preset that includes `context_pct`.
 
 ```json
 {
@@ -371,7 +376,7 @@ Segment display formats (opt-in; defaults match the historical rendering):
 
 | Segment option | Values | Default | Effect |
 |---|---|---|---|
-| `"context": { "format" }` | `"full"` / `"tokens"` / `"percent"` | `"full"` | `"full"` shows `12k/200k (6.2%)`; `"tokens"` shows `12k/200k`; `"percent"` shows a bare rounded `83%` (threshold-colored, no icon) |
+| `"context": { "format" }` | `"progress"` / `"full"` / `"tokens"` / `"percent"` | `"progress"` in `default`, otherwise `"full"` | `"progress"` shows `200k` with a background fill; `"full"` shows `12k/200k (6.2%)`; `"tokens"` shows `12k/200k`; `"percent"` shows a bare rounded `83%` |
 | `"cache_read": { "format" }` | `"tokens"` / `"percent"` / `"both"` / `"request"` / `"session-request"` | `"tokens"` | Hit rates are `cacheRead / (input + cacheRead + cacheWrite)`. `"percent"` shows the whole-session hit rate instead of the raw token count; `"both"` shows raw tokens plus that rate, e.g. `cache in: 12k (80%)`; `"request"` shows the latest request's rate, colored by the `cacheHit*` semantic colors (below 30% error, below 70% warning, otherwise success), and shows `--` until a request completes after a compaction or model switch; `"session-request"` shows the session rate, then the latest request's after `·`, e.g. `cache 24% · last 16%`, each colored by its own band |
 
 ```json
@@ -671,7 +676,7 @@ The origin remote is detected (SSH or HTTPS) and mapped to an icon: GitHub (), G
 
 ## Segments
 
-`model` · `thinking` · `shell_mode` · `path` · `git` · `subagents` · `token_in` · `token_out` · `token_total` · `cost` · `context_pct` · `context_total` · `time_spent` · `time` · `session` · `hostname` · `cache_read` · `cache_write` · `extension_statuses`
+`model` · `thinking` · `shell_mode` · `path` · `git` · `subagents` · `token_in` · `token_out` · `token_total` · `provider_usage` · `cost` · `context_pct` · `context_total` · `time_spent` · `time` · `session` · `hostname` · `cache_read` · `cache_write` · `extension_statuses`
 
 ## Separators
 

@@ -16,7 +16,7 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
   const preset = getPreset(config.preset);
   assert.deepEqual(mergeSegmentsWithCustomItems(preset, config.customItems, { layout: config.layout }), {
     leftSegments: ["path", "git", "model", "thinking", "shell_mode"],
-    rightSegments: ["context_pct", "queue"],
+    rightSegments: ["context_pct", "queue", "provider_usage"],
     secondarySegments: ["extension_statuses"],
   });
   const options = mergeSegmentOptions(preset.segmentOptions, config.segmentOptions);
@@ -24,7 +24,7 @@ test("a fresh install uses the fork's status bar layout and palette", () => {
   assert.equal(options.git?.statusTtlMs, 15_000);
   assert.equal(options.path?.mode, "basename");
   assert.equal(options.model?.showThinkingLevel, false);
-  assert.equal(options.context?.format, "tokens");
+  assert.equal(options.context?.format, "progress");
 
   assert.equal(config.placement, "below");
   assert.equal(config.secondaryOverflow, "drop");
